@@ -78,7 +78,15 @@ when Redis is not configured.
 - **`thinkingLevel` must stay per-model.** The 2.5-era models return `400 INVALID_ARGUMENT`
   on it. Nothing in the chains is 2.5-era now — `gemini-2.5-flash` was retired mid-2026 and
   answers `404 "no longer available to new users"` for any newly created key — but the
-  per-model flag is what lets an older model be pinned back into a chain safely.
+  per-model flag is what lets an older model be pinned back into a chain safely. A model that
+  rejects it anyway is retried once without it and remembered, so one `400` cannot take a
+  whole tier down.
+- **The chains are per requirement, not per version number.** `deep` gets the best model the
+  free tier reaches (`gemini-4-hydrogen`, the only free Gemini 4), `standard` the newest stable
+  Flash, `fast` a Flash-Lite. Keeping Gemini 4 out of `standard` is deliberate: bulk work would
+  eat the quota the employer-facing text needs. Verify with
+  `node scripts/gemini-models.mjs --probe` before changing the order — ListModels alone lies,
+  because a retired model is still listed and only fails at `generateContent`.
 - **Gemini's `responseSchema` is an OpenAPI subset.** It rejects `additionalProperties` and
   `$schema`; `toGeminiSchema` in `lib/gemini.ts` strips them. Build schemas with the `obj`
   helper in `lib/prompts.ts`.

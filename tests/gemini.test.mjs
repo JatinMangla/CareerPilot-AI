@@ -2,7 +2,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { lib } from "./helpers.mjs";
 
-const { geminiJson, geminiStream, STREAM_META } = lib("gemini");
+const { geminiJson, geminiStream, STREAM_META, resetModelHealth } = lib("gemini");
 
 const realFetch = globalThis.fetch;
 const schema = { type: "object", properties: { ok: { type: "boolean" } } };
@@ -14,6 +14,9 @@ beforeEach(() => {
   delete process.env.KV_REST_API_URL;
   // The chain logs each fallback; that is expected noise here.
   console.error = () => {};
+  // Cooldowns and thinking-support findings live for the life of the module, so one
+  // test's failing model would reorder the next test's chain.
+  resetModelHealth();
 });
 afterEach(() => {
   globalThis.fetch = realFetch;
@@ -110,4 +113,47 @@ test("a stream on a retired model falls through too", async () => {
   const out = await readAll(geminiStream("s", "u", 100, "deep"));
   assert.match(out, /^Hi\n/);
   assert.equal(models.length, 2);
+});
+
+test("a model that rejects thinkingLevel is retried without it, not abandoned", async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({
+      model: /models\/([^:]+):/.exec(String(url))?.[1],
+      body: JSON.parse(init.body),
+    });
+    return calls.length === 1
+      ? json({ error: { message: "thinkingLevel is not supported by this model" } }, 400)
+      : answer('{"ok":true}');
+  };
+  const out = await geminiJson("s", "u", 100, schema, "deep");
+  assert.equal(out.json, '{"ok":true}');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].model, calls[1].model); // the same model, asked differently
+  assert.ok(calls[0].body.generationConfig.thinkingConfig);
+  assert.equal(calls[1].body.generationConfig.thinkingConfig, undefined);
+  assert.equal(out.fallback, false); // still the tier's first choice
+});
+
+test("a model that has just failed is moved to the back of the chain", async () => {
+  const first = script(json({ error: { message: "quota" } }, 429), answer('{"ok":true}'));
+  await geminiJson("s", "u", 100, schema, "standard");
+  assert.equal(first.length, 2);
+
+  // The next call should not pay for that 429 again.
+  const second = script(answer('{"ok":true}'));
+  const out = await geminiJson("s", "u", 100, schema, "standard");
+  assert.equal(second.length, 1);
+  assert.equal(second[0], first[1]);
+  assert.equal(out.fallback, true); // not the tier's first choice, and says so
+});
+
+test("when every model is cooling the chain still runs in order", async () => {
+  script(json({ error: { message: "quota" } }, 429));
+  await assert.rejects(geminiJson("s", "u", 100, schema, "fast"), /rate-limited/);
+
+  const again = script(answer('{"ok":true}'));
+  const out = await geminiJson("s", "u", 100, schema, "fast");
+  assert.equal(again.length, 1);
+  assert.equal(out.fallback, false); // nothing is healthier, so nothing is reordered
 });
