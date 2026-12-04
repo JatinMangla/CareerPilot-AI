@@ -5,7 +5,7 @@ standing rules; this file says **where the project is now, how the non-obvious s
 and what is still open**. Update the "Open items" and "Change log" sections whenever you finish
 a piece of work, so this stays true.
 
-_Last updated: 2026-11-01_
+_Last updated: 2026-12-05_
 
 ---
 
@@ -93,9 +93,27 @@ is deployed (commit 96f4404); what it could not test locally is under Open items
   `MAX_TOKENS`. Non-streaming calls have a 90s timeout; streams have a 90s gap limit, because a
   total limit cut off long rewrites mid-token. The browser's abort signal cancels the upstream
   call. The API key travels in the `x-goog-api-key` header.
-- **Which models:** do not add a model because it is newest. On 2026-11-01 `gemini-3.8-flash`
-  timed out on 2 of 3 calls and `3.7` on 1 of 3 plus two 503s, while `3.5` answered every time in
-  about 5s. Trial with three real calls first.
+- **Which models (reset 2026-12-05):** chosen per requirement, not by version number.
+  - `deep` → `gemini-4-hydrogen`, then `3.8-flash`, `3.6-flash`, `3.1-flash-lite`. Hydrogen is
+    the only Gemini 4 model with a free tier (carbon and neon are paid) and `deep` is the
+    lowest-volume tier, so it is where a small quota buys the most. It is kept **out** of
+    `standard` on purpose: bulk work would starve the employer-facing text.
+  - `standard` → `3.8-flash`, then `3.6-flash`, `3.5-flash-lite`, `3.1-flash-lite`.
+  - `fast` → `3.5-flash-lite`, then `3.1-flash-lite`. A lite model is the right tool for
+    bucketing an inbox 27× a sync, not a compromise.
+  - `gemini-3.5-flash` was removed: Google routes that id to `3.6-flash`, so naming both bought
+    a duplicate round trip. `3.1-flash-lite` stays as every chain's terminal link (least
+    contended); its announced shutdown is 2027-05-07.
+- **Do not add a model because it is newest.** On 2026-11-01 `gemini-3.8-flash` timed out on 2 of
+  3 calls and `3.7` on 1 of 3 plus two 503s, while `3.5` answered every time in about 5s. What
+  makes a newer lead model affordable now is the **cooldown**: a model that answers 429, times
+  out or 404s is moved to the back of its chain for 10 minutes (an hour for a 404), so one slow
+  call is paid once instead of on every request. It is in-process only — a warm-instance
+  optimisation, never a reason to skip a model when no other link is free.
+- **Trial before reordering:** `node scripts/gemini-models.mjs --probe` lists what the key can
+  reach and sends one real schema+thinking request to each candidate, reporting status, latency
+  and thinking tokens. ListModels alone is not evidence: a retired model is still listed and
+  only fails at `generateContent`.
 - **Stream trailer:** every stream ends with one marker, which `streamTask` strips.
   - `[[CP_META:{model,fallback,finish}]]` ends a normal stream.
   - `[[CP_ERROR:msg]]` ends a failed one.
@@ -226,10 +244,47 @@ is deployed (commit 96f4404); what it could not test locally is under Open items
   typed parameters of top-level `function` declarations, but not typed arrow-function params
   inside the registry. Prefer `function` declarations for helpers in that file.
 
+### What "apply" means on screen: `lib/applyStatus.ts`, `components/apply/*`
+
+The pipeline prepares applications and never sends one. That was already true, but the UI did
+not say so: the flow is called Auto-Pilot, `/auto-apply` redirects to it, `lib/ats.ts` carries a
+flag named `autoSubmit`, and the per-job badges read "exported" / "approved" / "opened". The
+owner's own report was *"I don't even understand which applications are automatically applied —
+are AI automatically applying for the job?"* The answer was no, and the screen was the reason it
+was not obvious.
+
+- **One status vocabulary for both lists.** `lib/applyStatus.ts` maps Auto-Pilot's `QueueStatus`
+  and Apply Kits' `status`/`openedAt` onto six stages — `preparing`, `needs_you`, `ready`,
+  `opened`, `submitted`, `failed` — each with a label that names who acts ("Ready — you submit",
+  "Opened — did you submit it?") and one line of what to do. Both tabs render from it, so the
+  same state cannot read two ways. `exported` is not a stage: downloading PDFs is a side errand,
+  not progress toward being sent.
+- **`submitted` has exactly one cause: the user said so.** Nothing else in the app sets it.
+  `tests/applyStatus.test.mjs` asserts that no other stage's wording claims a send, which is the
+  cheap way to stop a future copy edit from re-implying auto-submission.
+- **`ApplyStatusBoard` answers the question before the tabs render.** Four counts across both
+  lists (waiting on you / ready to submit / opened but unconfirmed / you submitted) plus one
+  "do this next" card from `nextApplyAction`. It re-reads the store on focus and every 2s,
+  because the counts move in the panels below it.
+- **`ConfirmSubmitted` is the functional fix, not a copy fix.** "Open 10 in tabs" used to leave
+  ten items in state `opened` and the only way out was a "Mark submitted" link inside each
+  collapsed card. Nobody does that ten times, so the queue filled with applications in an
+  unknowable state — and since `lib/outcomes.ts` ignores an item with no `outcome`, the funnel,
+  the reply rate and Evolve were all computed over a fraction of the real sends. Now one panel
+  asks about the whole opened batch, with "I submitted all N", and a per-item "Not yet" that
+  returns it to `ready`. Keep the "Not yet" branch: without it the only way to clear the prompt
+  is to claim a send that did not happen.
+
 ---
 
 ## Open items
 
+- **The 2026-12-05 chains are not yet trialled against the live API.** The auto-mode permission
+  check blocked `node scripts/gemini-models.mjs --probe` (it reads `.env.local` and calls out),
+  so the new ordering is from Google's own model and deprecation pages, not from three real
+  calls. Run the probe and reorder if `gemini-4-hydrogen` or `gemini-3.8-flash` is slow or
+  returns a zero free-tier quota. Until then the cooldown is what absorbs a wrong guess: the
+  first call pays for it, the next ten minutes do not.
 - **Not exercised on 2026-11-01:** a real Gmail read or send on imapflow 2 and nodemailer 10 (no
   local credentials; both libraries load, and the code uses only `connect`, `search`, `fetch` and
   `sendMail`), and the emailed login code path with its new daily cap (it would email the owner).
@@ -262,6 +317,52 @@ Standing notes for future work, not defects:
 ---
 
 ## Change log
+
+### 2026-12-05: made it clear that nothing applies on your own behalf
+
+Reported by the owner: *"auto apply job is still hard in website … I don't even understand which
+application are automatically applied … are AI automatically applying for the job?"* Nothing was
+being auto-applied; the screen never said so and could not say which jobs had actually gone out.
+See "What \"apply\" means on screen" above for the design.
+
+- **`lib/applyStatus.ts` (new, pure, 11 tests).** One stage + label + next-step mapping for both
+  application lists, replacing the two sets of internal status words.
+- **`components/apply/ApplyStatusBoard.tsx` (new).** Sits above the tabs: "No, the AI is not
+  applying for you", four counts spanning both lists, and a single "do this next" action.
+- **`components/apply/ConfirmSubmitted.tsx` (new).** Confirms a whole opened batch in one place,
+  with "Not yet" as a real answer. `markAllSubmitted` / `markAllApplied` added to both tabs, and
+  `markNotSubmitted` / `markNotApplied` to undo an `opened` state.
+- **Steps are labelled by who does them.** Both tabs now open with numbered steps badged "You"
+  or "AI"; Auto-Pilot's old step 3 was "Export", a download nobody needs, sitting in the
+  critical path where "you submit" should have been. Export is now "Download as files".
+- **Wording that implied a bot was applying is gone.** "one-click form" → "you just click
+  Submit"; "Form answers the agent will use" → "Answers prepared for the form"; the `auto` /
+  `asks you` confidence chips → "ready to use" / "check this one"; the three `lib/ats.ts` notes
+  that said "Auto-fills; submit yourself" now say what is prepared and that the Submit is yours.
+  The `autoSubmit`/`autoFill` flag names stay — they describe how complete the fill is.
+- **The two tabs now say which to pick.** Labels carry the difference ("Auto-Pilot · tailored
+  resume" vs "Apply Kit · cover letter + answers") and the hint under the row names the trade-off
+  and where each one works.
+
+### 2026-12-05: model chains moved to the current free tier
+
+- **Chains rebuilt per requirement** (see "Which models" above): `deep` leads with
+  `gemini-4-hydrogen`, `standard` with `gemini-3.8-flash`, `fast` stays on `3.5-flash-lite`.
+  `gemini-3.5-flash` removed — Google routes that id to `3.6-flash`, so it was a duplicate link.
+- **Cooldown added.** A model that answers 429, times out or 404s goes to the back of its chain
+  for 10 minutes (an hour for a 404); a success clears it. Without it, leading a chain with a
+  newer model would make every call pay the 90s timeout that kept `3.8-flash` out in November.
+  Cooling never drops a model: if the whole chain is cooling it runs as written.
+- **A `400` about thinking no longer kills a tier.** `thinkingConfig` is dropped for that model
+  and the call is retried once — the per-model `thinkingLevel` flag cannot know the levels a
+  brand-new model accepts.
+- **`x-ai-fallback` now means what it says:** "the tier's first choice did not answer", not
+  "not the first one tried", which the reordering made different things.
+- **New: `node scripts/gemini-models.mjs [--probe]`** — lists the models the key can reach and
+  optionally sends one real schema+thinking request to each, so "verified against the live free
+  tier" can actually be verified. The key is read from `.env.local` and never printed.
+- **Tests:** three added in `tests/gemini.test.mjs` (thinking retry, cooldown reordering, a fully
+  cooling chain). `resetModelHealth()` is exported so the suite does not depend on its own order.
 
 ### 2026-11-01: second full review
 

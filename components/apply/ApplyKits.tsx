@@ -13,6 +13,8 @@ import { appliedJobs, applicationStamp } from "@/lib/outcomes";
 import { copyText } from "@/lib/clipboard";
 import { useCancellable } from "@/lib/useCancellable";
 import RunProgress from "@/components/RunProgress";
+import ConfirmSubmitted from "@/components/apply/ConfirmSubmitted";
+import { kitStage, stageInfo } from "@/lib/applyStatus";
 import { Pager, usePaged } from "@/components/Pager";
 import { OUTCOME_STAGES, type Job, type OutcomeStage, type PreparedApplication, type Profile } from "@/lib/types";
 
@@ -196,6 +198,34 @@ export default function ApplyKits() {
     );
   }
 
+  /**
+   * Opened in a tab but not sent. Clearing `openedAt` returns it to "ready",
+   * so the "did you submit?" prompt has an honest answer other than yes.
+   */
+  function markNotApplied(jobId: string) {
+    updateApps((all) =>
+      all.map((a) => (a.jobId === jobId ? { ...a, openedAt: undefined } : a))
+    );
+  }
+
+  /** Confirm a whole opened batch at once. */
+  function markAllApplied() {
+    const jobById = new Map(jobs.map((j) => [j.id, j]));
+    updateApps((all) =>
+      all.map((a) =>
+        a.status !== "applied" && a.openedAt
+          ? {
+              ...a,
+              status: "applied" as const,
+              outcome: "applied" as const,
+              outcomeAt: Date.now(),
+              ...applicationStamp(jobById.get(a.jobId)),
+            }
+          : a
+      )
+    );
+  }
+
   /** What happened after applying — this is what makes the funnel meaningful. */
   function setOutcome(jobId: string, outcome: OutcomeStage) {
     updateApps((all) =>
@@ -267,6 +297,15 @@ export default function ApplyKits() {
   const queuePage = usePaged(unprepared, PAGE_SIZE, null);
   const appsList = useMemo(() => apps.slice().reverse(), [apps]);
   const appsPage = usePaged(appsList, PAGE_SIZE, null);
+  // Opened in a tab, never confirmed either way: the only items whose real
+  // state the app cannot know, so they are asked about rather than guessed.
+  const pendingConfirm = useMemo(
+    () =>
+      apps
+        .filter((a) => a.status !== "applied" && a.openedAt)
+        .map((a) => ({ id: a.jobId, title: a.jobTitle, company: a.company, url: a.url })),
+    [apps]
+  );
 
   /** Tick the n best matches at once — this list can be a hundred jobs long. */
   function selectTop(n: number) {
@@ -276,19 +315,51 @@ export default function ApplyKits() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="h2">Apply Kits</h2>
-        <p className="muted mt-1">
-          The AI prepares each application end-to-end — tailored cover letter, resume
-          bullets, screening answers — then gives you the link to submit it yourself.
-        </p>
+      <div className="grid sm:grid-cols-3 gap-3">
+        {[
+          {
+            n: "1",
+            who: "You",
+            t: "Pick the jobs",
+            d: "Tick the roles you want a kit for. Nothing is prepared or sent on its own.",
+          },
+          {
+            n: "2",
+            who: "AI",
+            t: "Writes the kit",
+            d: "Cover letter, resume highlights and an answer for each screening question.",
+          },
+          {
+            n: "3",
+            who: "You",
+            t: "Paste and submit",
+            d: "Open the listing, paste the kit into the form, press Submit. Then confirm it here.",
+          },
+        ].map((x) => (
+          <div key={x.n} className="card p-4">
+            <div className="flex items-center gap-2">
+              <span className="grid place-items-center w-6 h-6 rounded-full bg-neon-500/15 text-neon-400 text-xs font-bold border border-neon-500/30">
+                {x.n}
+              </span>
+              <span
+                className={
+                  x.who === "You" ? "badge-green text-[10px]" : "badge-blue text-[10px]"
+                }
+              >
+                {x.who}
+              </span>
+            </div>
+            <div className="font-semibold text-sm mt-2 text-ink-100">{x.t}</div>
+            <p className="text-xs text-ink-400 mt-1 leading-relaxed">{x.d}</p>
+          </div>
+        ))}
       </div>
 
       <div className="alert-info">
-        <b className="text-sky2-400">Why not fully automatic?</b> Bot-submitting on
-        LinkedIn/Naukri violates their terms and gets accounts banned. This pipeline does
-        100% of the work except the final click — your accounts stay safe and every
-        application is verified by you.
+        <b className="text-sky2-400">Why you fill these in by hand.</b> Bot-submitting on
+        LinkedIn or Naukri breaks their terms and gets accounts banned, so this app never
+        touches them. It writes everything the form asks for; the typing and the Submit
+        click are yours.
       </div>
 
       {/* Portal preferences */}
@@ -327,14 +398,19 @@ export default function ApplyKits() {
       {/* Select jobs to prepare */}
       <div className="card-pad space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <h2 className="h2">
-            Queue jobs
-            <span className="text-ink-400 font-normal text-sm ml-2">
-              ({selectedCount} of {unprepared.length} selected)
-            </span>
-          </h2>
+          <div>
+            <h2 className="h2">
+              Step 1 — pick the jobs you want a kit for
+              <span className="text-ink-400 font-normal text-sm ml-2">
+                ({selectedCount} of {unprepared.length} selected)
+              </span>
+            </h2>
+            <p className="text-xs text-ink-400 mt-1">
+              Nothing happens to a job until you tick it and press the button.
+            </p>
+          </div>
           <button className="btn-primary" onClick={prepareSelected} disabled={busy}>
-            {busy ? "Preparing…" : `➤ Prepare ${selectedCount || "selected"} application(s)`}
+            {busy ? "Preparing…" : `➤ Write ${selectedCount || "selected"} kit(s)`}
           </button>
         </div>
         {unprepared.length > 0 && (
@@ -408,16 +484,27 @@ export default function ApplyKits() {
         />
       </div>
 
+      {/* Opened but unconfirmed, asked before the rest of the list. */}
+      <ConfirmSubmitted
+        items={pendingConfirm}
+        onSubmitted={markApplied}
+        onNotYet={markNotApplied}
+        onAll={markAllApplied}
+      />
+
       {/* Prepared applications */}
       {apps.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <h2 className="h2">
-              Prepared applications ({apps.filter((a) => a.status === "applied").length}{" "}
-              applied / {apps.length})
-            </h2>
+            <div>
+              <h2 className="h2">Your kits</h2>
+              <p className="text-xs text-ink-400 mt-1">
+                {apps.filter((a) => a.status === "applied").length} you submitted ·{" "}
+                {apps.filter((a) => a.status !== "applied").length} still waiting on you
+              </p>
+            </div>
             <button className="btn-secondary text-xs" onClick={openPending}>
-              ↗ Open next {TAB_BATCH} in tabs
+              ↗ Open next {TAB_BATCH} for me to submit
             </button>
           </div>
           {appsPage.pageItems.map((app) => (
@@ -458,6 +545,8 @@ function AppCard({
 }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState("");
+  // Same wording as the Auto-Pilot tab — see lib/applyStatus.ts.
+  const stage = stageInfo(kitStage(app));
   // Built from the kit, which keeps working after the job has left the match list.
   const job = { title: app.jobTitle, company: app.company, url: app.url };
 
@@ -491,13 +580,11 @@ function AppCard({
           <p className="text-sm text-ink-300">{app.company}</p>
         </div>
         <div className="flex items-center gap-2">
-          {app.status === "applied" ? (
-            <span className="badge-green">✓ Applied</span>
-          ) : (
-            <span className="badge-amber">Prepared — ready to submit</span>
-          )}
+          <span className={`badge-${stage.tone}`}>{stage.label}</span>
         </div>
       </div>
+
+      <p className="text-xs text-ink-400 mt-2">{stage.next}</p>
 
       <div className="flex flex-wrap gap-2 mt-3">
         {portals.map((p) => (
@@ -518,7 +605,7 @@ function AppCard({
         )}
         {app.status !== "applied" && (
           <button className="btn-primary text-xs px-3 py-1.5" onClick={onApplied}>
-            Mark as applied
+            I submitted this
           </button>
         )}
         <button className="btn-secondary text-xs px-3 py-1.5" onClick={() => onRemove(false)}>

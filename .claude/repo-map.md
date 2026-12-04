@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit by hand: node scripts/repo-map.mjs -->
 
-_92 source files · 15 pages · 11 API routes · 19 AI tasks · generated 2026-11-01_
+_97 source files · 15 pages · 11 API routes · 19 AI tasks · generated 2026-12-04_
 
 **Read this before exploring.** It is regenerated from the source, so it does not drift.
 For import relationships see [docs/dep-graph.md](../docs/dep-graph.md).
@@ -65,7 +65,7 @@ cross-device sync.
 |   |   `-- state/
 |   |       `-- route.ts  (190)
 |   |-- apply/
-|   |   `-- page.tsx  (83)
+|   |   `-- page.tsx  (98)
 |   |-- evolve/
 |   |   `-- page.tsx  (321)
 |   |-- github/
@@ -101,8 +101,10 @@ cross-device sync.
 |   `-- page.tsx  (340)
 |-- components/   # shared client components
 |   |-- apply/
-|   |   |-- ApplyKits.tsx  (639)
-|   |   `-- AutoPilot.tsx  (887)
+|   |   |-- ApplyKits.tsx  (726)
+|   |   |-- ApplyStatusBoard.tsx  (123)
+|   |   |-- AutoPilot.tsx  (956)
+|   |   `-- ConfirmSubmitted.tsx  (98)
 |   |-- CopyButton.tsx  (42)
 |   |-- Icon.tsx  (41)
 |   |-- Pager.tsx  (123)
@@ -118,13 +120,14 @@ cross-device sync.
 |   |   `-- resumeDoc.tsx  (261)
 |   |-- aiCache.ts  (61)
 |   |-- aiClient.ts  (218)
+|   |-- applyStatus.ts  (218)
 |   |-- ats.ts  (215)
 |   |-- auth.ts  (158)
 |   |-- claimCheck.ts  (75)
 |   |-- claudePrompt.ts  (110)
 |   |-- clipboard.ts  (36)
 |   |-- companyBoards.ts  (554)
-|   |-- gemini.ts  (535)
+|   |-- gemini.ts  (660)
 |   |-- inboxFilters.ts  (56)
 |   |-- jobFilters.ts  (291)
 |   |-- jobScore.ts  (160)
@@ -156,13 +159,15 @@ cross-device sync.
 |   |-- check.mjs  (82)
 |   |-- dep-graph.mjs  (165)
 |   |-- doctor.mjs  (175)
+|   |-- gemini-models.mjs  (161)
 |   |-- repo-map.mjs  (231)
-|   |-- test.mjs  (94)
+|   |-- test.mjs  (95)
 |   |-- token-budget.json
 |   `-- tree.mjs  (97)
 |-- tests/
 |   |-- agentFields.test.mjs  (35)
-|   |-- gemini.test.mjs  (114)
+|   |-- applyStatus.test.mjs  (108)
+|   |-- gemini.test.mjs  (160)
 |   |-- helpers.mjs  (10)
 |   |-- jobFilters.test.mjs  (108)
 |   |-- scoring.test.mjs  (128)
@@ -170,6 +175,7 @@ cross-device sync.
 |   `-- today.test.mjs  (81)
 |-- .gitignore
 |-- .nvmrc
+|-- AGENTS.md
 |-- CLAUDE.md
 |-- README.md
 |-- next.config.mjs  (36)
@@ -184,7 +190,7 @@ cross-device sync.
 | URL | File | Lines |
 | --- | --- | --- |
 | `/` | [app/page.tsx](../app/page.tsx) | 340 |
-| `/apply` | [app/apply/page.tsx](../app/apply/page.tsx) | 83 |
+| `/apply` | [app/apply/page.tsx](../app/apply/page.tsx) | 98 |
 | `/evolve` | [app/evolve/page.tsx](../app/evolve/page.tsx) | 321 |
 | `/github` | [app/github/page.tsx](../app/github/page.tsx) | 241 |
 | `/inbox` | [app/inbox/page.tsx](../app/inbox/page.tsx) | 565 |
@@ -266,19 +272,22 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [components/Shell.tsx](../components/Shell.tsx) | 222 | Shell | 1 |
 | [components/SyncProvider.tsx](../components/SyncProvider.tsx) | 148 | SyncBadge, SyncProvider | 1 |
 | [components/UsageBanner.tsx](../components/UsageBanner.tsx) | 43 | UsageBanner | 1 |
-| [components/apply/ApplyKits.tsx](../components/apply/ApplyKits.tsx) | 639 | ApplyKits | 1 |
-| [components/apply/AutoPilot.tsx](../components/apply/AutoPilot.tsx) | 887 | AutoPilot | 1 |
+| [components/apply/ApplyKits.tsx](../components/apply/ApplyKits.tsx) | 726 | ApplyKits | 1 |
+| [components/apply/ApplyStatusBoard.tsx](../components/apply/ApplyStatusBoard.tsx) | 123 | ApplyStatusBoard | 1 |
+| [components/apply/AutoPilot.tsx](../components/apply/AutoPilot.tsx) | 956 | AutoPilot | 1 |
+| [components/apply/ConfirmSubmitted.tsx](../components/apply/ConfirmSubmitted.tsx) | 98 | ConfirmSubmitted, PendingConfirm | 2 |
 | [lib/aiCache.ts](../lib/aiCache.ts) | 61 | cacheKey, readCache, writeCache | 1 |
 | [lib/aiClient.ts](../lib/aiClient.ts) | 218 | AiMeta, IncompleteStreamError, StreamOptions, TaskOptions, jsonTask, streamTask | 13 |
+| [lib/applyStatus.ts](../lib/applyStatus.ts) | 218 | ApplyStage, ApplySummary, NextAction, StageInfo, applySummary, kitStage, nextApplyAction, queueStage, +1 | 3 |
 | [lib/ats.ts](../lib/ats.ts) | 215 | AtsInfo, AtsKind, atsBadgeTone, detectAts, isVerifiedSource | 5 |
 | [lib/auth.ts](../lib/auth.ts) | 158 | OTP_COOKIE, OTP_MAX_ATTEMPTS, SESSION_COOKIE, SESSION_MAX_AGE_MS, SessionInfo, createSessionToken, generateNonce, generateOtpCode, +6 | 7 |
 | [lib/claimCheck.ts](../lib/claimCheck.ts) | 75 | ClaimReport, confirmMarkers, describeClaims, newClaims | 3 |
 | [lib/claudePrompt.ts](../lib/claudePrompt.ts) | 110 | ClaudePromptInput, buildClaudeStrategyPrompt | 1 |
 | [lib/clipboard.ts](../lib/clipboard.ts) | 36 | copyText | 2 |
 | [lib/companyBoards.ts](../lib/companyBoards.ts) | 554 | BoardListing, COMPANY_BOARDS, CompanyBoard, htmlToText, jdExcerpt, matchesRole, searchCompanyBoards | 1 |
-| [lib/gemini.ts](../lib/gemini.ts) | 535 | Generated, STREAM_ERROR, STREAM_META, Tier, geminiJson, geminiStream, geminiText, pacificDay, +1 | 1 |
+| [lib/gemini.ts](../lib/gemini.ts) | 660 | Generated, STREAM_ERROR, STREAM_META, Tier, geminiJson, geminiStream, geminiText, pacificDay, +2 | 1 |
 | [lib/inboxFilters.ts](../lib/inboxFilters.ts) | 56 | isTransactional, trimForStorage | 1 |
-| [lib/jobFilters.ts](../lib/jobFilters.ts) | 291 | BLOCKED_JOB_HOSTS, INDIA_RE, MAX_SAVED_JOBS, countryCode, dedupeJobs, fingerprint, isBlockedListing, matchesLocation, +3 | 9 |
+| [lib/jobFilters.ts](../lib/jobFilters.ts) | 291 | BLOCKED_JOB_HOSTS, INDIA_RE, MAX_SAVED_JOBS, countryCode, dedupeJobs, fingerprint, isBlockedListing, matchesLocation, +3 | 10 |
 | [lib/jobScore.ts](../lib/jobScore.ts) | 160 | QuickScore, quickScore, requiredYears | 1 |
 | [lib/kv.ts](../lib/kv.ts) | 271 | casWrite, clearAll, deleteField, deleteKey, expire, getMany, getString, hgetallRaw, +10 | 7 |
 | [lib/mail.ts](../lib/mail.ts) | 27 | sendOwnerMail | 2 |
@@ -291,20 +300,21 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [lib/quota.ts](../lib/quota.ts) | 85 | QuotaInfo, quota | 4 |
 | [lib/rateLimit.ts](../lib/rateLimit.ts) | 79 | RateLimitResult, clientIp, rateLimit, rateLimitPair | 3 |
 | [lib/roleSuggestions.ts](../lib/roleSuggestions.ts) | 88 | roleSuggestions, searchVariants | 1 |
-| [lib/safeUrl.ts](../lib/safeUrl.ts) | 16 | safeHref | 4 |
+| [lib/safeUrl.ts](../lib/safeUrl.ts) | 16 | safeHref | 5 |
 | [lib/session.ts](../lib/session.ts) | 64 | currentEpoch, requireSession, revokeAllSessions, revokeSession | 10 |
 | [lib/stableJson.ts](../lib/stableJson.ts) | 22 | stableStringify | 3 |
-| [lib/store.ts](../lib/store.ts) | 742 | defaultProfile, defaultStats, defaultStrategy, store, sync | 19 |
+| [lib/store.ts](../lib/store.ts) | 742 | defaultProfile, defaultStats, defaultStrategy, store, sync | 20 |
 | [lib/syncMerge.ts](../lib/syncMerge.ts) | 227 | COLLECTION_ID, Envelope, IncomingEntry, ListPatch, MAX_CLOCK_SKEW_MS, Resolution, TOMBSTONE_TTL_MS, Tombstones, +7 | 2 |
 | [lib/today.ts](../lib/today.ts) | 177 | TodayInput, TodayItem, appliedKeys, buildToday | 2 |
-| [lib/types.ts](../lib/types.ts) | 363 | AutoTailorPlan, DismissedJob, ImprovementBrief, InboxCursor, InboxMessage, Job, MailCategory, OUTCOME_STAGES, +21 | 21 |
+| [lib/types.ts](../lib/types.ts) | 363 | AutoTailorPlan, DismissedJob, ImprovementBrief, InboxCursor, InboxMessage, Job, MailCategory, OUTCOME_STAGES, +21 | 22 |
 | [lib/useCancellable.ts](../lib/useCancellable.ts) | 26 | useCancellable | 4 |
 | [next.config.mjs](../next.config.mjs) | 36 | — | 0 |
 | [postcss.config.mjs](../postcss.config.mjs) | 9 | — | 0 |
 | [proxy.ts](../proxy.ts) | 97 | config, proxy | 0 |
 | [tests/agentFields.test.mjs](../tests/agentFields.test.mjs) | 35 | — | 0 |
-| [tests/gemini.test.mjs](../tests/gemini.test.mjs) | 114 | — | 0 |
-| [tests/helpers.mjs](../tests/helpers.mjs) | 10 | lib | 5 |
+| [tests/applyStatus.test.mjs](../tests/applyStatus.test.mjs) | 108 | — | 0 |
+| [tests/gemini.test.mjs](../tests/gemini.test.mjs) | 160 | — | 0 |
+| [tests/helpers.mjs](../tests/helpers.mjs) | 10 | lib | 6 |
 | [tests/jobFilters.test.mjs](../tests/jobFilters.test.mjs) | 108 | — | 0 |
 | [tests/scoring.test.mjs](../tests/scoring.test.mjs) | 128 | — | 0 |
 | [tests/syncMerge.test.mjs](../tests/syncMerge.test.mjs) | 97 | — | 0 |

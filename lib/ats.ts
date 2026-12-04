@@ -123,7 +123,7 @@ export function detectAts(rawUrl: string): AtsInfo {
       label: "Greenhouse",
       autoSubmit: true,
       autoFill: true,
-      note: "Standard single-page form — filled completely; read it and press Submit.",
+      note: "Standard single-page form. Everything it asks for is prepared for you — read it and press Submit yourself.",
     };
 
   if (onDomain(host, "lever.co"))
@@ -132,7 +132,7 @@ export function detectAts(rawUrl: string): AtsInfo {
       label: "Lever",
       autoSubmit: true,
       autoFill: true,
-      note: "Standard single-page form — filled completely; read it and press Submit.",
+      note: "Standard single-page form. Everything it asks for is prepared for you — read it and press Submit yourself.",
     };
 
   if (onDomain(host, "workatastartup.com"))
@@ -159,7 +159,7 @@ export function detectAts(rawUrl: string): AtsInfo {
       label: "Ashby",
       autoSubmit: true,
       autoFill: true,
-      note: "Standard single-page form — filled completely; read it and press Submit.",
+      note: "Standard single-page form. Everything it asks for is prepared for you — read it and press Submit yourself.",
     };
 
   if (onDomain(host, "workable.com"))
@@ -168,7 +168,7 @@ export function detectAts(rawUrl: string): AtsInfo {
       label: "Workable",
       autoSubmit: true,
       autoFill: true,
-      note: "Standard single-page form — filled completely; read it and press Submit.",
+      note: "Standard single-page form. Everything it asks for is prepared for you — read it and press Submit yourself.",
     };
 
   if (onDomain(host, "smartrecruiters.com"))
@@ -177,7 +177,7 @@ export function detectAts(rawUrl: string): AtsInfo {
       label: "SmartRecruiters",
       autoSubmit: false,
       autoFill: true,
-      note: "Auto-fills; submit yourself after review (layout varies by company).",
+      note: "Most fields are prepared for you; check the rest and press Submit yourself (layout varies by company).",
     };
 
   if (onDomain(host, "recruitee.com"))
@@ -186,7 +186,7 @@ export function detectAts(rawUrl: string): AtsInfo {
       label: "Recruitee",
       autoSubmit: false,
       autoFill: true,
-      note: "Auto-fills; submit yourself after review.",
+      note: "Most fields are prepared for you; check the rest and press Submit yourself.",
     };
 
   if (onDomain(host, "myworkdayjobs.com") || onDomain(host, "workday.com"))

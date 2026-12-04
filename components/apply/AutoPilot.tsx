@@ -15,6 +15,8 @@ import { appliedJobs, applicationStamp } from "@/lib/outcomes";
 import { describeClaims, newClaims } from "@/lib/claimCheck";
 import { useCancellable } from "@/lib/useCancellable";
 import RunProgress from "@/components/RunProgress";
+import ConfirmSubmitted from "@/components/apply/ConfirmSubmitted";
+import { queueStage, stageInfo } from "@/lib/applyStatus";
 
 const PAGE_SIZE = 15;
 
@@ -242,6 +244,35 @@ export default function AutoPilot() {
     );
   }
 
+  /**
+   * The other half of the confirmation: it was opened but not sent. Without
+   * this the only way to clear the "did you submit?" prompt is to claim a send
+   * that never happened, which would poison the funnel it feeds.
+   */
+  function markNotSubmitted(jobId: string) {
+    updateQueue((all) =>
+      all.map((q) => (q.jobId === jobId ? { ...q, status: "approved" as const } : q))
+    );
+  }
+
+  /** Confirm a whole opened batch at once — ten separate clicks is why nobody did. */
+  function markAllSubmitted() {
+    const jobById = new Map(jobs.map((j) => [j.id, j]));
+    updateQueue((all) =>
+      all.map((q) =>
+        q.status === "opened"
+          ? {
+              ...q,
+              status: "submitted" as const,
+              outcome: q.outcome ?? ("applied" as const),
+              outcomeAt: q.outcomeAt ?? Date.now(),
+              ...applicationStamp(jobById.get(q.jobId)),
+            }
+          : q
+      )
+    );
+  }
+
   function setOutcome(jobId: string, outcome: OutcomeStage) {
     updateQueue((all) =>
       all.map((q) => (q.jobId === jobId ? { ...q, outcome, outcomeAt: Date.now() } : q))
@@ -279,8 +310,9 @@ export default function AutoPilot() {
     if (!hint) {
       const left = ready.length - batch.length;
       const msg =
-        `Opened ${result.opened} application${result.opened === 1 ? "" : "s"} in new tabs — ` +
-        `your kit for each is below. ${left > 0 ? `${left} still queued: click again for the next batch.` : ""}`;
+        `Opened ${result.opened} application${result.opened === 1 ? "" : "s"} in new tabs. ` +
+        `Press Submit on each one yourself, then come back and confirm which you sent. ` +
+        `${left > 0 ? `${left} still waiting: click again for the next batch.` : ""}`;
       setProgress(msg);
       // Clears only its own message — a run started within the 8s kept losing
       // its progress line to this timer.
@@ -384,6 +416,15 @@ export default function AutoPilot() {
   const readyToOpen = queue.filter(
     (q) => q.status === "approved" || q.status === "exported"
   ).length;
+  // Opened in a tab, never confirmed either way. These are the only items whose
+  // real state the app cannot know, so they are asked about explicitly.
+  const pendingConfirm = useMemo(
+    () =>
+      queue
+        .filter((q) => q.status === "opened")
+        .map((q) => ({ id: q.jobId, title: q.title, company: q.company, url: q.url })),
+    [queue]
+  );
   const selectedCount = unqueued.filter((j) => selected[j.id]).length;
 
   /**
@@ -404,27 +445,51 @@ export default function AutoPilot() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="h2">Auto-Pilot</h2>
-        <p className="muted mt-1">
-          AI tailors your resume per job, asks you only when it would need to claim
-          something new, exports a ready-to-paste kit, then opens every application in
-          its own tab — you press Submit.
-        </p>
-      </div>
-
-      {/* How it works */}
+      {/*
+        The four steps, named by who does each one. They used to read "Tailor /
+        Approve / Export / Open & apply", which put a download the user does not
+        need in the critical path and never said that the last step is theirs.
+      */}
       <div className="grid sm:grid-cols-4 gap-3">
         {[
-          { n: "1", t: "Tailor", d: "AI rewrites your resume for each job using only real experience." },
-          { n: "2", t: "Approve", d: "If it needs a claim you haven't made, it asks you first." },
-          { n: "3", t: "Export", d: "Download the queue — tailored PDFs and answers included." },
-          { n: "4", t: "Open & apply", d: "Every application opens in its own tab. Nothing is ever submitted for you." },
+          {
+            n: "1",
+            who: "You",
+            t: "Pick the jobs",
+            d: "Tick the roles worth applying for. The AI never chooses or applies on its own.",
+          },
+          {
+            n: "2",
+            who: "AI",
+            t: "Tailors each one",
+            d: "Rewrites your resume for that job from your real experience, plus cover letter and form answers.",
+          },
+          {
+            n: "3",
+            who: "You",
+            t: "Answer if asked",
+            d: "If a job needs a claim your resume does not support, it asks instead of writing it.",
+          },
+          {
+            n: "4",
+            who: "You",
+            t: "Submit",
+            d: "Each application opens in its own tab, filled and ready. You read it and press Submit.",
+          },
         ].map((s) => (
           <div key={s.n} className="card p-4">
-            <span className="grid place-items-center w-6 h-6 rounded-full bg-neon-500/15 text-neon-400 text-xs font-bold border border-neon-500/30">
-              {s.n}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="grid place-items-center w-6 h-6 rounded-full bg-neon-500/15 text-neon-400 text-xs font-bold border border-neon-500/30">
+                {s.n}
+              </span>
+              <span
+                className={
+                  s.who === "You" ? "badge-green text-[10px]" : "badge-blue text-[10px]"
+                }
+              >
+                {s.who}
+              </span>
+            </div>
             <div className="font-semibold text-sm mt-2 text-ink-100">{s.t}</div>
             <p className="text-xs text-ink-400 mt-1 leading-relaxed">{s.d}</p>
           </div>
@@ -432,17 +497,13 @@ export default function AutoPilot() {
       </div>
 
       <div className="alert-info">
-        <b className="text-sky2-400">You press Submit — always.</b> Auto-Pilot does every
-        step except the last one: it tailors the resume, writes the cover letter, answers
-        the screening questions, then opens each application in its own tab with the kit
-        beside it. Nothing is submitted on your behalf, so no application goes out that
-        you haven&apos;t seen and no account is ever at risk. Applying direct on the
-        company&apos;s own ATS still beats a portal: far fewer applicants, and it lands
-        straight in the employer&apos;s system rather than in{" "}
+        <b className="text-sky2-400">Why this beats a portal.</b> These are the
+        employer&apos;s own application forms, so you land straight in their system
+        instead of{" "}
         <Link href="/apply?tab=kits" className="underline">
-          a queue behind ten thousand others
+          a portal queue behind ten thousand others
         </Link>
-        .
+        . Far fewer applicants, and no account of yours is ever automated against.
       </div>
 
       {error && (
@@ -455,14 +516,19 @@ export default function AutoPilot() {
       {/* Queue jobs */}
       <div className="card-pad space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <h2 className="h2">
-            Pick jobs to apply for
-            <span className="text-ink-400 font-normal text-sm ml-2">
-              ({selectedCount} of {unqueued.length} selected)
-            </span>
-          </h2>
+          <div>
+            <h2 className="h2">
+              Step 1 — pick the jobs you want to apply for
+              <span className="text-ink-400 font-normal text-sm ml-2">
+                ({selectedCount} of {unqueued.length} selected)
+              </span>
+            </h2>
+            <p className="text-xs text-ink-400 mt-1">
+              Nothing happens to a job until you tick it and press the button.
+            </p>
+          </div>
           <button className="btn-primary" onClick={prepareSelected} disabled={busy}>
-            {busy ? "Working…" : `✦ Tailor & queue ${selectedCount || "selected"}`}
+            {busy ? "Working…" : `✦ Prepare ${selectedCount || "selected"} for me to submit`}
           </button>
         </div>
         {/* Ticking eighty boxes by hand is what stopped this being used at
@@ -553,25 +619,37 @@ export default function AutoPilot() {
         />
       </div>
 
+      {/* Opened but unconfirmed — asked before anything else in the queue. */}
+      <ConfirmSubmitted
+        items={pendingConfirm}
+        onSubmitted={markSubmitted}
+        onNotYet={markNotSubmitted}
+        onAll={markAllSubmitted}
+      />
+
       {/* Queue */}
       {queue.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
-            <h2 className="h2">
-              Queue — {counts.needs} need you · {counts.approved} ready · {counts.exported}{" "}
-              exported · {counts.opened} opened · {counts.submitted} submitted
-            </h2>
+            <div>
+              <h2 className="h2">Prepared applications</h2>
+              <p className="text-xs text-ink-400 mt-1">
+                {counts.needs} waiting on your answer · {counts.approved + counts.exported}{" "}
+                ready for you to submit · {counts.opened} opened but unconfirmed ·{" "}
+                {counts.submitted} you submitted
+              </p>
+            </div>
             <div className="flex gap-2 flex-wrap">
               <button
                 className="btn-secondary"
                 onClick={exportQueue}
                 disabled={exporting || counts.approved === 0}
+                title="Optional: downloads tailored PDFs and answers for the local form-filler. You do not need this to apply."
               >
-                {exporting ? "Building PDFs…" : `⬇ Export ${counts.approved} (PDFs + answers)`}
+                {exporting ? "Building PDFs…" : `⬇ Download ${counts.approved} as files`}
               </button>
               <button className="btn-primary" onClick={openReady} disabled={readyToOpen === 0}>
-                ↗ Open {Math.min(readyToOpen, TAB_BATCH)} application
-                {Math.min(readyToOpen, TAB_BATCH) === 1 ? "" : "s"} in tabs
+                ↗ Open {Math.min(readyToOpen, TAB_BATCH)} for me to submit
               </button>
             </div>
           </div>
@@ -654,24 +732,9 @@ function QueueCard({
   const [approved, setApproved] = useState<Record<string, boolean>>({});
   const [answers, setAnswers] = useState<Record<string, string>>({});
 
-  const tone =
-    item.status === "failed"
-      ? "badge-red"
-      : item.status === "needs_approval"
-      ? "badge-amber"
-      : item.status === "submitted"
-      ? "badge-green"
-      : "badge-blue";
-
-  const label = {
-    planning: "Planning",
-    needs_approval: "⚠ Needs your approval",
-    approved: "✓ Ready — open and submit",
-    exported: "Exported (PDF + answers)",
-    opened: "↗ Opened in a tab",
-    submitted: "✓ Submitted",
-    failed: "Failed",
-  }[item.status];
+  // Both Apply tabs render the same wording from lib/applyStatus.ts, so a job
+  // cannot read as "exported" here and "prepared" there for the same state.
+  const stage = stageInfo(queueStage(item));
 
   return (
     <div className="card p-5">
@@ -683,14 +746,20 @@ function QueueCard({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className={tone}>{label}</span>
+          <span className={`badge-${stage.tone}`}>{stage.label}</span>
           {item.autoSubmit && (
-            <span className="badge-green" title="Standard single-page form — filled completely, so it is a read and one click">
-              one-click form
+            <span
+              className="badge-green"
+              title="A standard single-page form. Everything it asks for is prepared, so your part is a read and one click on Submit."
+            >
+              you just click Submit
             </span>
           )}
         </div>
       </div>
+
+      {/* The one thing to do about this job, spelled out per state. */}
+      <p className="text-xs text-ink-400 mt-2">{stage.next}</p>
 
       {item.error && <p className="text-xs text-coral-400 mt-2">{item.error}</p>}
       {item.plan && <p className="text-xs text-ink-300 mt-2 leading-relaxed">{item.plan.summary}</p>}
@@ -717,7 +786,7 @@ function QueueCard({
         )}
         {item.status !== "submitted" && item.status !== "failed" && (
           <button className="text-xs text-neon-400 hover:underline" onClick={onSubmitted}>
-            Mark submitted
+            I submitted this
           </button>
         )}
         {item.status === "submitted" && (
@@ -847,7 +916,7 @@ function QueueCard({
           {/* Screening answers */}
           <div>
             <h4 className="text-xs font-bold uppercase tracking-wider text-ink-300 mb-2">
-              Form answers the agent will use
+              Answers prepared for the form
             </h4>
             <div className="space-y-1.5">
               {item.plan.screeningAnswers.map((qa, i) => (
@@ -859,7 +928,7 @@ function QueueCard({
                         qa.confidence === "high" ? "badge-green text-[10px]" : "badge-amber text-[10px]"
                       }
                     >
-                      {qa.confidence === "high" ? "auto" : "asks you"}
+                      {qa.confidence === "high" ? "ready to use" : "check this one"}
                     </span>
                   </div>
                   <p className="text-xs text-ink-300 mt-1">{qa.answer}</p>

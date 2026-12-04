@@ -31,6 +31,7 @@ const MODULES = [
   "lib/safeUrl.ts",
   "lib/gemini.ts",
   "lib/today.ts",
+  "lib/applyStatus.ts",
 ];
 
 export function runTests() {
