@@ -21,3 +21,8 @@ agent/screenshots/
 
 # Claude Code per-user overrides (project config in .claude/settings.json IS committed)
 .claude/settings.local.json
+
+# Written (and re-added) by `next dev` — Next.js's own notes for coding agents.
+# Generated tool output, not project source: ignored so a dev run does not leave
+# the tree dirty. See node_modules/next/dist/server/lib/generate-agent-files.js.
+AGENTS.md
