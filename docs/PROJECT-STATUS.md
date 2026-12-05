@@ -302,7 +302,8 @@ Versions held back on purpose:
 Standing notes for future work, not defects:
 
 - **`npm audit` (dev):** the remaining advisories are all in the `vercel` CLI's own dependencies.
-  It runs only on this machine and is not deployed. `npm audit --omit=dev` is the number to watch.
+  It runs only on this machine and is not deployed. `npm audit --omit=dev` is the number to
+  watch, and on 2026-12-05 it is 0.
 - **Secret rotation:** when a secret needs replacing, the Claude Code auto-mode check blocks
   Claude from writing to Vercel env ("Secret-Store Writes"). Claude generates the value into a
   file in the owner's home folder (not the OneDrive-synced Desktop), and the owner runs these
@@ -317,6 +318,19 @@ Standing notes for future work, not defects:
 ---
 
 ## Change log
+
+### 2026-12-05: Next.js 16.4.6
+
+Cleared the seven advisories covering 16.4.3 — all moderate, all fixed in 16.4.5+. None of the
+affected features are used here (no `use cache`/`unstable_cache`, no Edge-runtime route, no
+`next/image`, not self-hosted), so this was hygiene rather than exposure, unlike the 16.3.6
+upgrade in 96f4404. It also stopped `next build` and `next dev` aborting once per invocation to
+print an upgrade reminder, which had been making `node scripts/check.mjs` fail on its first run
+and pass on retry.
+
+`next upgrade` is unusable on this machine: it shells out to `npm exec`, which dies with
+`EPERM: lstat 'C:\Users\Administrator'` from any shell. Calling npm's own CLI script through
+node works — see the toolchain notes in CLAUDE.md.
 
 ### 2026-12-05: made it clear that nothing applies on your own behalf
 

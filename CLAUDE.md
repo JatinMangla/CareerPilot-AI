@@ -47,6 +47,12 @@ node node_modules/next/dist/bin/next dev  # run the app
   `/c/Program Files/nodejs/npm`, an nvm symlink into another Windows account, and dies with
   `EPERM: lstat 'C:\Users\Administrator'`. PowerShell resolves a working standalone npm.
   The binaries under `node_modules` work from both shells — prefer them.
+  - **From bash, call the standalone npm's CLI script through node** instead of the shim:
+    `node "$LOCALAPPDATA/npm-standalone/node_modules/npm/bin/npm-cli.js" install <pkg>`.
+    That is how Next 16.4.6 was installed. `next upgrade` cannot be used here at all — it
+    shells out to `npm exec`, which hits the same `EPERM` from any shell.
+  - **`npm audit --omit=dev` is the number that matters**, and it is 0. Plain `npm audit`
+    reports ~40 findings, all inside the `vercel` CLI's dev dependencies.
 - **Never run `next lint` / `npm run lint`.** There is no ESLint config, so it drops into an
   interactive setup prompt and hangs a non-interactive shell.
 - Local node is v20; `package.json` pins `engines.node: "24.x"` for Vercel's build. Do not use
