@@ -175,7 +175,7 @@ export interface NextAction {
 export function nextApplyAction(s: ApplySummary, jobsWaiting: number): NextAction {
   if (s.needsYou > 0)
     return {
-      headline: `Answer ${s.needsYou} question${s.needsYou === 1 ? "" : " set"} below`,
+      headline: `Answer the questions on ${s.needsYou} job${s.needsYou === 1 ? "" : "s"} below`,
       detail:
         "The AI found something it would have to claim that your resume does not say yet. " +
         "It will not write it without your yes.",

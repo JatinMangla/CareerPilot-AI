@@ -94,6 +94,11 @@ export default function ApplyStatusBoard() {
         would be permanent. An application counts here only when you say you sent it.
       </div>
 
+      <p className="text-[11px] text-ink-500 -mb-1">
+        Counted across both tabs. Each tab below shows only its own share, so its numbers are
+        smaller than these.
+      </p>
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {tiles.map((t) => (
           <div key={t.label} className="card p-4" title={t.hint}>

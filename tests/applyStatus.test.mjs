@@ -85,7 +85,12 @@ const summary = (over = {}) => applySummary([], []) && { ...applySummary([], [])
 test("next action puts your answer first, then confirming, then opening", () => {
   assert.match(
     nextApplyAction(summary({ needsYou: 2, opened: 3, ready: 4 }), 10).headline,
-    /Answer 2/
+    /^Answer the questions on 2 jobs below$/
+  );
+  // Singular, because "Answer 1 question set below" was the plural bug's twin.
+  assert.match(
+    nextApplyAction(summary({ needsYou: 1 }), 0).headline,
+    /^Answer the questions on 1 job below$/
   );
   // Confirming beats opening more: an unconfirmed batch is what makes the
   // record untrustworthy.
