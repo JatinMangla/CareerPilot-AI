@@ -332,6 +332,23 @@ and pass on retry.
 `EPERM: lstat 'C:\Users\Administrator'` from any shell. Calling npm's own CLI script through
 node works — see the toolchain notes in CLAUDE.md.
 
+### 2026-12-07: the apply rework, verified on the live site
+
+Checked signed-in against real data (197 matches, 16 ready, 14 submitted) rather than only
+against the build. Two defects showed up that the unit tests had not:
+
+- `nextApplyAction` rendered "Answer 4 question set below" — the plural branch appended " set"
+  to a singular noun. The test had matched a loose `/Answer 2/` prefix, which is why it passed.
+  It now pins the whole string in both singular and plural.
+- The status tiles count both tabs, so the board read "16 ready for you to submit" directly
+  above an Auto-Pilot section headed "7 ready for you to submit" (7 pilot + 9 kits). Correct
+  arithmetic, but it looked like a bug — the same class of confusion the rework exists to
+  remove. A line under the tiles now says they span both tabs.
+
+Lesson for next time: a pure function can be fully covered and still render nonsense. Loose
+regex assertions on user-facing strings hide exactly the defects a screenshot catches in a
+second.
+
 ### 2026-12-05: made it clear that nothing applies on your own behalf
 
 Reported by the owner: *"auto apply job is still hard in website … I don't even understand which
