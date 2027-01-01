@@ -39,7 +39,7 @@ export default function ConfirmSubmitted({
   if (!items.length) return null;
 
   return (
-    <div className="card-pad border-amberx-500/40 space-y-3">
+    <div id="confirm" className="card-pad border-amberx-500/40 space-y-3 scroll-mt-20">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h2 className="h2 text-amberx-400">

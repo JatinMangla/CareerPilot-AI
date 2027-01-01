@@ -5,7 +5,8 @@ const isDev = process.env.NODE_ENV !== "production";
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Employers' sites are not told where the visit came from.
+  { key: "Referrer-Policy", value: "same-origin" },
   // Applications open with noopener, so nothing needs a window reference to this page.
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   // The mock interview uses the camera and microphone; nothing else may.
@@ -18,6 +19,9 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // Pages hold no server data: everything comes from the browser's own store. So a
+  // page already visited can be shown again without asking the server for it.
+  experimental: { staleTimes: { dynamic: 300 } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

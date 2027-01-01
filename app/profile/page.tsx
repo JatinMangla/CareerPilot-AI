@@ -33,17 +33,28 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [skillsText, setSkillsText] = useState("");
   const [saved, setSaved] = useState(false);
+  /** The profile as it was when this page read it, to tell which fields you changed. */
+  const [loaded, setLoaded] = useState<Profile | null>(null);
 
   useEffect(() => {
     const p = store.getProfile();
     setProfile(p);
+    setLoaded(p);
     setSkillsText(p.skills.join(", "));
   }, []);
 
   if (!profile) return null;
 
   function save() {
-    setSaved(store.setProfile(profile!) !== false);
+    // Only what you changed here. Saving the whole form put back old values for
+    // anything another device had edited since the page opened.
+    const edits = Object.fromEntries(
+      Object.entries(profile!).filter(([k, v]) => v !== loaded?.[k as keyof Profile])
+    );
+    const next = { ...store.getProfile(), ...edits };
+    setSaved(store.setProfile(next) !== false);
+    setProfile(next);
+    setLoaded(next);
     setTimeout(() => setSaved(false), 2500);
   }
 

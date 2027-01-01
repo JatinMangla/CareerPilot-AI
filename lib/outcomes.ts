@@ -3,7 +3,7 @@
 import { store } from "./store";
 import { fingerprint } from "./jobFilters";
 import { appliedKeys } from "./today";
-import type { OutcomeStage, PreparedApplication, QueuedApplication } from "./types";
+import type { OutcomeHistory, OutcomeStage, PreparedApplication, QueuedApplication } from "./types";
 
 /**
  * What happened to every application, wherever it was made.
@@ -25,6 +25,8 @@ export interface TrackedApplication {
   outcome: OutcomeStage;
   appliedAt: number;
   outcomeAt?: number;
+  furthest?: OutcomeStage;
+  firstReplyAt?: number;
   matchScore?: number;
   resumeVersion?: number;
 }
@@ -50,8 +52,10 @@ export function trackedApplications(): TrackedApplication[] {
       title: a.jobTitle,
       channel: channelOf(a.source),
       outcome: a.outcome,
-      appliedAt: a.at,
+      appliedAt: a.sentAt ?? a.at,
       outcomeAt: a.outcomeAt,
+      furthest: a.furthest,
+      firstReplyAt: a.firstReplyAt,
       matchScore: a.matchScore,
       resumeVersion: a.resumeVersion,
     });
@@ -65,8 +69,10 @@ export function trackedApplications(): TrackedApplication[] {
       title: q.title,
       channel: channelOf(q.source),
       outcome: q.outcome,
-      appliedAt: q.at,
+      appliedAt: q.sentAt ?? q.at,
       outcomeAt: q.outcomeAt,
+      furthest: q.furthest,
+      firstReplyAt: q.firstReplyAt,
       matchScore: q.matchScore,
       resumeVersion: q.resumeVersion,
     });
@@ -75,6 +81,33 @@ export function trackedApplications(): TrackedApplication[] {
 }
 
 const REPLIED: OutcomeStage[] = ["replied", "screen", "interview", "offer"];
+
+/**
+ * An application with its new stage. Only the latest stage used to be kept, so an
+ * interview that ended in a rejection vanished from both the interview and the
+ * reply counts, and Evolve learned from the wrong numbers.
+ */
+export function withOutcome<T extends OutcomeHistory & { outcome?: OutcomeStage }>(
+  item: T,
+  outcome: OutcomeStage,
+  now = Date.now()
+): T & { outcome: OutcomeStage; outcomeAt: number } {
+  const closed = outcome === "rejected" || outcome === "ghosted";
+  const before = item.furthest ?? item.outcome;
+  return {
+    ...item,
+    outcome,
+    outcomeAt: now,
+    // A stage you pick is taken at its word, so a mis-click can be corrected. Only
+    // an ending leaves what was reached before it in place.
+    furthest: closed ? before : outcome,
+    firstReplyAt: REPLIED.includes(outcome)
+      ? item.firstReplyAt ?? now
+      : closed
+      ? item.firstReplyAt
+      : undefined,
+  };
+}
 
 export interface Funnel {
   applied: number;
@@ -89,7 +122,7 @@ export interface Funnel {
 
 /** Anything past "applied" counts toward the stages before it, so it reads as a funnel. */
 export function funnelOf(list: TrackedApplication[]): Funnel {
-  const has = (...s: OutcomeStage[]) => list.filter((a) => s.includes(a.outcome)).length;
+  const has = (...s: OutcomeStage[]) => list.filter((a) => s.includes(a.furthest ?? a.outcome)).length;
   const applied = list.length;
   const replied = has(...REPLIED);
   const interview = has("interview", "offer");
@@ -99,7 +132,7 @@ export function funnelOf(list: TrackedApplication[]): Funnel {
     screen: has("screen", "interview", "offer"),
     interview,
     offer: has("offer"),
-    rejected: has("rejected", "ghosted"),
+    rejected: list.filter((a) => a.outcome === "rejected" || a.outcome === "ghosted").length,
     replyRate: applied ? (replied / applied) * 100 : 0,
     interviewRate: applied ? (interview / applied) * 100 : 0,
   };
@@ -151,8 +184,13 @@ export function resumeLabel(a: TrackedApplication): string {
 /** Median days from applying to the first reply, over applications that got one. */
 export function medianDaysToReply(list: TrackedApplication[]): number | null {
   const days = list
-    .filter((a) => REPLIED.includes(a.outcome) && a.outcomeAt && a.outcomeAt > a.appliedAt)
-    .map((a) => (a.outcomeAt! - a.appliedAt) / 86_400_000)
+    .map((a) => ({
+      from: a.appliedAt,
+      // Before first replies were recorded, the latest stage is the best there is.
+      to: a.firstReplyAt ?? (REPLIED.includes(a.outcome) ? a.outcomeAt : undefined),
+    }))
+    .filter((d) => d.to && d.to > d.from)
+    .map((d) => (d.to! - d.from) / 86_400_000)
     .sort((x, y) => x - y);
   if (!days.length) return null;
   return Math.round(days[Math.floor(days.length / 2)] * 10) / 10;
@@ -183,6 +221,7 @@ export function applicationStamp(job: { source?: string; matchScore?: number } |
   return {
     ...(job ? { source: job.source, matchScore: job.matchScore } : {}),
     resumeVersion: store.getResume()?.updatedAt,
+    sentAt: Date.now(),
   };
 }
 
@@ -205,13 +244,12 @@ export function applicationsAt(
 
 /** Records a new stage for an application, whichever list it lives in. */
 export function recordOutcome(target: Pick<TrackedApplication, "kind" | "jobId">, outcome: OutcomeStage) {
-  const now = Date.now();
   if (target.kind === "app") {
     store.setApps(
       store
         .getApps()
         .map((a: PreparedApplication) =>
-          a.jobId === target.jobId ? { ...a, outcome, outcomeAt: now } : a
+          a.jobId === target.jobId ? withOutcome(a, outcome) : a
         )
     );
   } else {
@@ -219,7 +257,7 @@ export function recordOutcome(target: Pick<TrackedApplication, "kind" | "jobId">
       store
         .getQueue()
         .map((q: QueuedApplication) =>
-          q.jobId === target.jobId ? { ...q, outcome, outcomeAt: now } : q
+          q.jobId === target.jobId ? withOutcome(q, outcome) : q
         )
     );
   }

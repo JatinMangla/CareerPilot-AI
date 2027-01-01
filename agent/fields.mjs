@@ -21,6 +21,10 @@ const INTENTS = [
   ["linkedin", /\blinked\s*in\b/i],
   ["github", /\b(github|git\s*hub)\b/i],
   ["portfolio", /\b(portfolio|personal\s*(site|website)|website|url|blog)\b/i],
+  // Before location: "Are you willing to relocate to this location?" had your city
+  // typed into it.
+  ["relocate", /\b(relocat\w*|willing.*move)\b/i],
+  ["authorized", /\b(authori[sz]\w*|eligible.*work|work\s*permit|visa|sponsor\w*)\b/i],
   ["location", /\b(location|city|current\s*residence|where.*based|address)\b/i],
   // Not "tell us about" / "anything else": "Tell us about a project you built"
   // got the whole cover letter pasted in. Those go to prepared answers or to you.
@@ -33,8 +37,7 @@ const INTENTS = [
   ["salary", /\b(salary|compensation|ctc|expected\s*pay|(hourly|daily|day)\s*rate|rate\s*expectations?)\b/i],
   ["experience_years", /\b(years?\s*of\s*experience|total\s*experience|yoe)\b/i],
   ["company", /\b(current\s*(company|employer)|organization|employer)\b/i],
-  ["relocate", /\b(relocat|willing.*move)\b/i],
-  ["authorized", /\b(authoriz|eligible.*work|work\s*permit|visa|sponsorship)\b/i],
+
   ["how_heard", /\b(how did you (hear|find)|source|referr)\b/i],
   ["pronouns", /\bpronoun/i],
   ["gender", /\bgender\b/i],
@@ -47,7 +50,8 @@ const INTENTS = [
 const SKIP_INTENTS = new Set(["gender", "race", "veteran", "disability", "pronouns"]);
 
 export function classify(labelText) {
-  const text = (labelText || "").replace(/\s+/g, " ").trim();
+  // The required-field asterisk stopped "Name *" from being recognised.
+  const text = (labelText || "").replace(/\*/g, " ").replace(/\s+/g, " ").trim();
   if (!text) return null;
   for (const [intent, re] of INTENTS) {
     if (re.test(text)) return intent;
@@ -64,14 +68,46 @@ function splitName(name) {
   };
 }
 
+/** The words that carry a question's subject, reduced to a comparable form. */
+function subjectWords(normalized) {
+  return normalized
+    .split(" ")
+    .filter((w) => w.length > 1 && !STOP.has(w))
+    .map((w) =>
+      /^authori[sz]/.test(w) ? "authoriz"
+      : /^relocat/.test(w) ? "relocat"
+      : /^sponsor/.test(w) ? "sponsor"
+      : /^requir/.test(w) ? "requir"
+      : w.length > 3 && !/(ss|js|us)$/.test(w) ? w.replace(/s$/, "")
+      : w
+    );
+}
+
+/** "Do you need sponsorship?" is the opposite question to "are you authorized?". */
+const needsSponsor = (q) => /\b(requir\w*|need\w*)\b.*\b(sponsor\w*|visa)\b/.test(q);
+
+/** "yes", "no", or null when the answer does not plainly start with either. */
+export function yesNo(answer) {
+  const a = (answer || "").trim().toLowerCase();
+  if (/^(yes|true)\b/.test(a)) return "yes";
+  if (/^(no|false)\b(?!\s*(problem|issue))/.test(a)) return "no";
+  return null;
+}
+
 /**
- * Fuzzy-match a form question against the AI-prepared screening answers.
+ * Match a form question against the AI-prepared screening answers.
  * Returns { answer, confidence } or null.
+ *
+ * Strict on purpose: a question left for the user costs a few seconds, a wrong
+ * answer goes to the employer. Every subject word in the form's question has to
+ * be in the prepared one, as a whole word. Counting two shared substrings gave
+ * "years with Angular" the React answer, and "do you require visa sponsorship?"
+ * the "Yes" meant for "are you authorized to work without sponsorship?".
  */
 export function matchPreparedAnswer(labelText, screeningAnswers = []) {
   const raw = (labelText || "").toLowerCase().replace(/\*/g, "").trim();
   if (!raw) return null;
-  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9+# ]+/g, " ").replace(/\s+/g, " ").trim();
   const text = norm(raw);
 
   // A question about a specific country only matches an answer about that
@@ -83,28 +119,22 @@ export function matchPreparedAnswer(labelText, screeningAnswers = []) {
     !labelCountries.length || labelCountries.some((c) => countriesIn(q).includes(c));
   screeningAnswers = screeningAnswers.filter((qa) => sameCountry((qa.question || "").toLowerCase()));
 
-  // 1. near-exact: one contains the other (handles "Expected CTC" ↔ "Expected CTC?")
-  for (const qa of screeningAnswers) {
-    const q = norm(qa.question || "");
-    if (!q) continue;
-    if (q === text || (text.length > 4 && q.includes(text)) || (q.length > 4 && text.includes(q))) {
-      return qa;
-    }
-  }
+  // 1. the same question (handles "Expected CTC" ↔ "Expected CTC?")
+  const same = screeningAnswers.find((qa) => norm(qa.question || "") === text);
+  if (same) return same;
 
-  // 2. keyword overlap, scaled to how many keywords the label actually has
-  const words = text.split(" ").filter((w) => w.length > 2 && !STOP.has(w));
+  // 2. every subject word is there; of those, the question with the fewest extras
+  const words = subjectWords(text);
   if (!words.length) return null;
   let best = null;
-  let bestScore = 0;
-  const need = words.length <= 2 ? 1 : 2;
+  let fewest = Infinity;
   for (const qa of screeningAnswers) {
     const q = norm(qa.question || "");
-    let hits = 0;
-    for (const w of words) if (q.includes(w)) hits++;
-    const ratio = hits / words.length;
-    if (hits >= need && ratio > bestScore) {
-      bestScore = ratio;
+    if (needsSponsor(q) !== needsSponsor(text)) continue;
+    const have = new Set(subjectWords(q));
+    if (!words.every((w) => have.has(w))) continue;
+    if (have.size < fewest) {
+      fewest = have.size;
       best = qa;
     }
   }
@@ -112,7 +142,8 @@ export function matchPreparedAnswer(labelText, screeningAnswers = []) {
 }
 
 const COUNTRIES = [
-  ["us", /\b(us|u\.s\.?|usa|united states|america)\b/],
+  // Not the pronoun: "Tell us about…" was taken for a question about the US.
+  ["us", /(?<!\b(?:tell|join|with|give|contact|about|let|help|show)\s+)\b(us|u\.s\.?|usa|united states|america)\b/],
   ["uk", /\b(uk|u\.k\.?|united kingdom|britain)\b/],
   ["in", /\b(india|indian)\b/],
   ["ca", /\bcanad(a|ian)\b/],
@@ -129,7 +160,12 @@ function countriesIn(text) {
 const STOP = new Set([
   "what", "your", "the", "you", "are", "for", "with", "and", "any", "our",
   "please", "this", "that", "have", "has", "how", "why", "will", "would",
-  "select", "choose", "enter", "optional", "required", "years", "year",
+  "select", "choose", "enter", "optional", "years", "year",
+  "do", "does", "did", "is", "be", "been", "can", "could", "should", "in", "to", "of", "or", "at",
+  "we", "us", "it", "an", "on", "if", "as", "by", "my", "me", "so", "from", "its", "about", "tell",
+  "describe", "many", "much", "using", "hands", "now", "future", "following", "total", "number",
+  "experience", "work", "working", "worked", "professional", "professionally", "currently",
+  "legally", "able", "willing", "comfortable", "role", "position", "job", "company", "without",
 ]);
 
 /**
@@ -137,7 +173,8 @@ const STOP = new Set([
  * Returns { value, confidence } or null to skip.
  */
 export function valueFor(intent, labelText, app, profile) {
-  if (!intent || SKIP_INTENTS.has(intent)) return null;
+  // No intent is not a dead end: the prepared answers below may still cover it.
+  if (SKIP_INTENTS.has(intent)) return null;
 
   const { first, last } = splitName(profile.name);
 

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
-import { store } from "@/lib/store";
+import { store, sync } from "@/lib/store";
 import { applySummary, nextApplyAction, type ApplySummary } from "@/lib/applyStatus";
 import { isBlockedListing } from "@/lib/jobFilters";
 
@@ -22,18 +22,23 @@ import { isBlockedListing } from "@/lib/jobFilters";
  */
 export default function ApplyStatusBoard() {
   const [summary, setSummary] = useState<ApplySummary | null>(null);
+  const [pilot, setPilot] = useState<ApplySummary | undefined>();
   const [jobsWaiting, setJobsWaiting] = useState(0);
 
   /**
-   * Re-read on every focus and storage event. The counts move because of what
-   * happens in the tabs below (and on the other tab of this page), so a value
-   * read once at mount goes stale and quietly contradicts the list under it.
+   * Re-read whenever one of the three lists is saved, here or in another browser
+   * tab. The counts move because of what happens in the tabs below, so a value
+   * read once at mount quietly contradicts the list under it. This used to poll,
+   * parsing every job and resume copy every two seconds even in a hidden tab.
    */
-  useEffect(() => {
+  // A layout effect, so the board is there in the first paint instead of
+  // pushing the page down under your finger.
+  useLayoutEffect(() => {
     const read = () => {
       const queue = store.getQueue();
       const apps = store.getApps();
       setSummary(applySummary(queue, apps));
+      setPilot(applySummary(queue, []));
       const taken = new Set([...queue.map((q) => q.jobId), ...apps.map((a) => a.jobId)]);
       setJobsWaiting(
         store.getJobs().filter((j) => !taken.has(j.id) && !isBlockedListing(j.url, j.company))
@@ -41,18 +46,25 @@ export default function ApplyStatusBoard() {
       );
     };
     read();
-    window.addEventListener("focus", read);
-    window.addEventListener("storage", read);
-    const t = setInterval(read, 2000);
+    // One removal saves two lists; read once for both.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const soon = (key: string | null) => {
+      if (key !== null && !/^cp_(queue|apps|jobs)$/.test(key)) return;
+      clearTimeout(t);
+      t = setTimeout(read, 50);
+    };
+    const onStorage = (e: StorageEvent) => soon(e.key);
+    const unsubscribe = sync.subscribeChanges(soon);
+    window.addEventListener("storage", onStorage);
     return () => {
-      window.removeEventListener("focus", read);
-      window.removeEventListener("storage", read);
-      clearInterval(t);
+      unsubscribe();
+      window.removeEventListener("storage", onStorage);
+      clearTimeout(t);
     };
   }, []);
 
   if (!summary) return null;
-  const next = nextApplyAction(summary, jobsWaiting);
+  const next = nextApplyAction(summary, jobsWaiting, pilot);
 
   const tiles: { n: number; label: string; hint: string; tone: string }[] = [
     {
@@ -84,30 +96,20 @@ export default function ApplyStatusBoard() {
   return (
     <div className="space-y-4">
       {/* The question this page kept failing to answer, answered first. */}
-      <div className="alert-info">
-        <b className="text-sky2-400">No, the AI is not applying for you.</b> It does every
-        step except the last one — picks nothing on its own, tailors your resume, writes the
+      <details className="alert-info">
+        <summary>
+          <b className="text-sky2-400">No, the AI is not applying for you.</b> You press Submit.
+          <span className="underline ml-1.5">How it works</span>
+        </summary>
+        <p className="mt-2">
+          The AI does every step except the last one — picks nothing on its own, tailors your resume, writes the
         cover letter and the screening answers, then opens each application in a tab.{" "}
         <b className="text-ink-100">You read it and press Submit on the employer&apos;s own
         site.</b>{" "}
         That is deliberate: a sent application cannot be recalled, so one mis-filled field
         would be permanent. An application counts here only when you say you sent it.
-      </div>
-
-      <p className="text-[11px] text-ink-500 -mb-1">
-        Counted across both tabs. Each tab below shows only its own share, so its numbers are
-        smaller than these.
-      </p>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {tiles.map((t) => (
-          <div key={t.label} className="card p-4" title={t.hint}>
-            <div className={`font-display font-bold text-2xl ${t.tone}`}>{t.n}</div>
-            <div className="text-xs font-semibold text-ink-200 mt-0.5">{t.label}</div>
-            <p className="text-[11px] text-ink-500 mt-1 leading-snug">{t.hint}</p>
-          </div>
-        ))}
-      </div>
+        </p>
+      </details>
 
       {/* One next step, not five equal-looking ones. */}
       <div className="card-pad flex items-start justify-between gap-4 flex-wrap">
@@ -121,6 +123,21 @@ export default function ApplyStatusBoard() {
         <Link href={next.href} className="btn-primary shrink-0">
           {next.cta} →
         </Link>
+      </div>
+
+      <p className="text-[11px] text-ink-500">
+        Counted across both tabs. Each tab below shows only its own share, so its numbers are
+        smaller than these.
+      </p>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {tiles.map((t) => (
+          <div key={t.label} className="card p-4" title={t.hint}>
+            <div className={`font-display font-bold text-2xl ${t.tone}`}>{t.n}</div>
+            <div className="text-xs font-semibold text-ink-200 mt-0.5">{t.label}</div>
+            <p className="text-[11px] text-ink-500 mt-1 leading-snug">{t.hint}</p>
+          </div>
+        ))}
       </div>
     </div>
   );

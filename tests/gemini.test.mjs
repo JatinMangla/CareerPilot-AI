@@ -60,7 +60,7 @@ test("a retired model does not end the chain", async () => {
 
 test("a real request error stops at once", async () => {
   const models = script(json({ error: { message: "bad schema" } }, 400));
-  await assert.rejects(geminiJson("s", "u", 100, schema, "standard"), /Gemini error 400/);
+  await assert.rejects(geminiJson("s", "u", 100, schema, "standard"), /could not process this request/);
   assert.equal(models.length, 1);
 });
 
@@ -79,6 +79,20 @@ test("every model truncating says so plainly", async () => {
 test("every model timing out reads as a timeout, not a status code", async () => {
   script(new DOMException("timed out", "TimeoutError"));
   await assert.rejects(geminiJson("s", "u", 100, schema, "standard"), /took too long/);
+});
+
+test("the chain stops with a message before the platform would kill the request", async (t) => {
+  const start = Date.now();
+  let clock = start;
+  t.mock.method(Date, "now", () => clock);
+  let calls = 0;
+  script(() => {
+    calls++;
+    clock += 140_000; // each model takes over two minutes, then times out
+    throw new DOMException("timed out", "TimeoutError");
+  });
+  await assert.rejects(geminiJson("s", "u", 100, { type: "object" }, "deep"), /took too long/);
+  assert.equal(calls, 2);
 });
 
 test("a finished stream ends with a STOP trailer", async () => {

@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit by hand: node scripts/repo-map.mjs -->
 
-_97 source files · 15 pages · 11 API routes · 19 AI tasks · generated 2026-12-04_
+_103 source files · 15 pages · 11 API routes · 19 AI tasks · generated 2027-01-01_
 
 **Read this before exploring.** It is regenerated from the source, so it does not drift.
 For import relationships see [docs/dep-graph.md](../docs/dep-graph.md).
@@ -33,8 +33,8 @@ cross-device sync.
 |   `-- settings.json
 |-- agent/   # local Playwright auto-apply runner (separate install)
 |   |-- README.md
-|   |-- apply.mjs  (640)
-|   |-- fields.mjs  (232)
+|   |-- apply.mjs  (659)
+|   |-- fields.mjs  (269)
 |   |-- package.json
 |   `-- test-fixture.html
 |-- app/   # Next.js App Router — pages and API routes
@@ -54,100 +54,103 @@ cross-device sync.
 |   |   |   `-- send/
 |   |   |       `-- route.ts  (136)
 |   |   |-- github/
-|   |   |   `-- route.ts  (117)
+|   |   |   `-- route.ts  (153)
 |   |   |-- inbox/
 |   |   |   `-- sync/
 |   |   |       `-- route.ts  (209)
 |   |   |-- jobs/
-|   |   |   `-- route.ts  (340)
+|   |   |   `-- route.ts  (343)
 |   |   |-- parse-resume/
 |   |   |   `-- route.ts  (67)
 |   |   `-- state/
-|   |       `-- route.ts  (190)
+|   |       `-- route.ts  (196)
 |   |-- apply/
 |   |   `-- page.tsx  (98)
 |   |-- evolve/
 |   |   `-- page.tsx  (321)
 |   |-- github/
-|   |   `-- page.tsx  (241)
+|   |   `-- page.tsx  (243)
 |   |-- inbox/
-|   |   `-- page.tsx  (565)
+|   |   `-- page.tsx  (589)
 |   |-- interview/
-|   |   `-- page.tsx  (435)
+|   |   `-- page.tsx  (454)
 |   |-- jobs/
-|   |   `-- page.tsx  (840)
+|   |   `-- page.tsx  (904)
 |   |-- login/
-|   |   `-- page.tsx  (230)
+|   |   `-- page.tsx  (237)
 |   |-- outreach/
-|   |   `-- page.tsx  (468)
+|   |   `-- page.tsx  (503)
 |   |-- practice/
 |   |   `-- page.tsx  (299)
 |   |-- profile/
-|   |   `-- page.tsx  (187)
+|   |   `-- page.tsx  (198)
 |   |-- referrals/
-|   |   `-- page.tsx  (344)
+|   |   `-- page.tsx  (347)
 |   |-- resume/
-|   |   `-- page.tsx  (507)
+|   |   `-- page.tsx  (568)
 |   |-- tailor/
-|   |   `-- page.tsx  (365)
+|   |   `-- page.tsx  (411)
 |   |-- validate/
 |   |   `-- page.tsx  (316)
 |   |-- error.tsx  (45)
 |   |-- globals.css
 |   |-- icon.svg
-|   |-- layout.tsx  (38)
+|   |-- layout.tsx  (39)
 |   |-- manifest.ts  (16)
 |   |-- not-found.tsx  (16)
-|   `-- page.tsx  (340)
+|   `-- page.tsx  (342)
 |-- components/   # shared client components
 |   |-- apply/
-|   |   |-- ApplyKits.tsx  (726)
-|   |   |-- ApplyStatusBoard.tsx  (123)
-|   |   |-- AutoPilot.tsx  (956)
+|   |   |-- ApplyKits.tsx  (752)
+|   |   |-- ApplyStatusBoard.tsx  (145)
+|   |   |-- AutoPilot.tsx  (1069)
 |   |   `-- ConfirmSubmitted.tsx  (98)
 |   |-- CopyButton.tsx  (42)
 |   |-- Icon.tsx  (41)
 |   |-- Pager.tsx  (123)
 |   |-- RunProgress.tsx  (27)
-|   |-- Shell.tsx  (222)
-|   |-- SyncProvider.tsx  (148)
+|   |-- Shell.tsx  (257)
+|   |-- SyncProvider.tsx  (165)
+|   |-- UndoToast.tsx  (38)
 |   `-- UsageBanner.tsx  (43)
 |-- docs/   # generated documentation
 |   |-- PROJECT-STATUS.md
 |   `-- dep-graph.md
 |-- lib/   # domain logic, AI provider, storage, auth
 |   |-- pdf/   # react-pdf resume templates
-|   |   `-- resumeDoc.tsx  (261)
+|   |   `-- resumeDoc.tsx  (281)
 |   |-- aiCache.ts  (61)
 |   |-- aiClient.ts  (218)
-|   |-- applyStatus.ts  (218)
+|   |-- applyStatus.ts  (223)
 |   |-- ats.ts  (215)
 |   |-- auth.ts  (158)
-|   |-- claimCheck.ts  (75)
+|   |-- claimCheck.ts  (120)
 |   |-- claudePrompt.ts  (110)
 |   |-- clipboard.ts  (36)
-|   |-- companyBoards.ts  (554)
-|   |-- gemini.ts  (660)
-|   |-- inboxFilters.ts  (56)
-|   |-- jobFilters.ts  (291)
+|   |-- companyBoards.ts  (569)
+|   |-- gemini.ts  (695)
+|   |-- inboxFilters.ts  (73)
+|   |-- jobFilters.ts  (314)
 |   |-- jobScore.ts  (160)
-|   |-- kv.ts  (271)
+|   |-- kv.ts  (280)
 |   |-- mail.ts  (27)
-|   |-- openTabs.ts  (51)
+|   |-- openTabs.ts  (56)
 |   |-- otp.ts  (51)
-|   |-- outcomes.ts  (227)
+|   |-- outcomes.ts  (265)
+|   |-- pdfText.ts  (56)
 |   |-- pool.ts  (87)
-|   |-- prompts.ts  (820)
+|   |-- prompts.ts  (821)
 |   |-- quota.ts  (85)
 |   |-- rateLimit.ts  (79)
 |   |-- roleSuggestions.ts  (88)
 |   |-- safeUrl.ts  (16)
 |   |-- session.ts  (64)
 |   |-- stableJson.ts  (22)
-|   |-- store.ts  (742)
+|   |-- store.ts  (819)
 |   |-- syncMerge.ts  (227)
 |   |-- today.ts  (177)
-|   |-- types.ts  (363)
+|   |-- types.ts  (372)
+|   |-- undo.ts  (38)
 |   `-- useCancellable.ts  (26)
 |-- scripts/   # repo tooling — run with plain node, no npm
 |   |-- hooks/
@@ -161,24 +164,26 @@ cross-device sync.
 |   |-- doctor.mjs  (175)
 |   |-- gemini-models.mjs  (161)
 |   |-- repo-map.mjs  (231)
-|   |-- test.mjs  (95)
+|   |-- test.mjs  (103)
 |   |-- token-budget.json
 |   `-- tree.mjs  (97)
 |-- tests/
-|   |-- agentFields.test.mjs  (35)
-|   |-- applyStatus.test.mjs  (108)
-|   |-- gemini.test.mjs  (160)
+|   |-- agentFields.test.mjs  (68)
+|   |-- applyStatus.test.mjs  (113)
+|   |-- gemini.test.mjs  (174)
 |   |-- helpers.mjs  (10)
-|   |-- jobFilters.test.mjs  (108)
-|   |-- scoring.test.mjs  (128)
+|   |-- jobFilters.test.mjs  (126)
+|   |-- outcomes.test.mjs  (50)
+|   |-- pdfAndTabs.test.mjs  (39)
+|   |-- scoring.test.mjs  (173)
+|   |-- store.test.mjs  (133)
 |   |-- syncMerge.test.mjs  (97)
 |   `-- today.test.mjs  (81)
 |-- .gitignore
 |-- .nvmrc
-|-- AGENTS.md
 |-- CLAUDE.md
 |-- README.md
-|-- next.config.mjs  (36)
+|-- next.config.mjs  (40)
 |-- package.json
 |-- postcss.config.mjs  (9)
 |-- proxy.ts  (97)
@@ -189,20 +194,20 @@ cross-device sync.
 
 | URL | File | Lines |
 | --- | --- | --- |
-| `/` | [app/page.tsx](../app/page.tsx) | 340 |
+| `/` | [app/page.tsx](../app/page.tsx) | 342 |
 | `/apply` | [app/apply/page.tsx](../app/apply/page.tsx) | 98 |
 | `/evolve` | [app/evolve/page.tsx](../app/evolve/page.tsx) | 321 |
-| `/github` | [app/github/page.tsx](../app/github/page.tsx) | 241 |
-| `/inbox` | [app/inbox/page.tsx](../app/inbox/page.tsx) | 565 |
-| `/interview` | [app/interview/page.tsx](../app/interview/page.tsx) | 435 |
-| `/jobs` | [app/jobs/page.tsx](../app/jobs/page.tsx) | 840 |
-| `/login` | [app/login/page.tsx](../app/login/page.tsx) | 230 |
-| `/outreach` | [app/outreach/page.tsx](../app/outreach/page.tsx) | 468 |
+| `/github` | [app/github/page.tsx](../app/github/page.tsx) | 243 |
+| `/inbox` | [app/inbox/page.tsx](../app/inbox/page.tsx) | 589 |
+| `/interview` | [app/interview/page.tsx](../app/interview/page.tsx) | 454 |
+| `/jobs` | [app/jobs/page.tsx](../app/jobs/page.tsx) | 904 |
+| `/login` | [app/login/page.tsx](../app/login/page.tsx) | 237 |
+| `/outreach` | [app/outreach/page.tsx](../app/outreach/page.tsx) | 503 |
 | `/practice` | [app/practice/page.tsx](../app/practice/page.tsx) | 299 |
-| `/profile` | [app/profile/page.tsx](../app/profile/page.tsx) | 187 |
-| `/referrals` | [app/referrals/page.tsx](../app/referrals/page.tsx) | 344 |
-| `/resume` | [app/resume/page.tsx](../app/resume/page.tsx) | 507 |
-| `/tailor` | [app/tailor/page.tsx](../app/tailor/page.tsx) | 365 |
+| `/profile` | [app/profile/page.tsx](../app/profile/page.tsx) | 198 |
+| `/referrals` | [app/referrals/page.tsx](../app/referrals/page.tsx) | 347 |
+| `/resume` | [app/resume/page.tsx](../app/resume/page.tsx) | 568 |
+| `/tailor` | [app/tailor/page.tsx](../app/tailor/page.tsx) | 411 |
 | `/validate` | [app/validate/page.tsx](../app/validate/page.tsx) | 316 |
 
 ## API routes
@@ -262,61 +267,67 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | File | Lines | Exports | Imported by |
 | --- | --- | --- | --- |
 | [app/error.tsx](../app/error.tsx) | 45 | Error | 0 |
-| [app/layout.tsx](../app/layout.tsx) | 38 | metadata, viewport | 0 |
+| [app/layout.tsx](../app/layout.tsx) | 39 | metadata, viewport | 0 |
 | [app/manifest.ts](../app/manifest.ts) | 16 | manifest | 0 |
 | [app/not-found.tsx](../app/not-found.tsx) | 16 | NotFound | 0 |
-| [components/CopyButton.tsx](../components/CopyButton.tsx) | 42 | CopyButton | 5 |
+| [components/CopyButton.tsx](../components/CopyButton.tsx) | 42 | CopyButton | 6 |
 | [components/Icon.tsx](../components/Icon.tsx) | 41 | Icon, IconName | 1 |
 | [components/Pager.tsx](../components/Pager.tsx) | 123 | Pager, usePaged | 6 |
 | [components/RunProgress.tsx](../components/RunProgress.tsx) | 27 | RunProgress | 4 |
-| [components/Shell.tsx](../components/Shell.tsx) | 222 | Shell | 1 |
-| [components/SyncProvider.tsx](../components/SyncProvider.tsx) | 148 | SyncBadge, SyncProvider | 1 |
+| [components/Shell.tsx](../components/Shell.tsx) | 257 | Shell | 1 |
+| [components/SyncProvider.tsx](../components/SyncProvider.tsx) | 165 | SyncBadge, SyncProvider | 1 |
+| [components/UndoToast.tsx](../components/UndoToast.tsx) | 38 | UndoToast | 1 |
 | [components/UsageBanner.tsx](../components/UsageBanner.tsx) | 43 | UsageBanner | 1 |
-| [components/apply/ApplyKits.tsx](../components/apply/ApplyKits.tsx) | 726 | ApplyKits | 1 |
-| [components/apply/ApplyStatusBoard.tsx](../components/apply/ApplyStatusBoard.tsx) | 123 | ApplyStatusBoard | 1 |
-| [components/apply/AutoPilot.tsx](../components/apply/AutoPilot.tsx) | 956 | AutoPilot | 1 |
+| [components/apply/ApplyKits.tsx](../components/apply/ApplyKits.tsx) | 752 | ApplyKits | 1 |
+| [components/apply/ApplyStatusBoard.tsx](../components/apply/ApplyStatusBoard.tsx) | 145 | ApplyStatusBoard | 1 |
+| [components/apply/AutoPilot.tsx](../components/apply/AutoPilot.tsx) | 1069 | AutoPilot | 1 |
 | [components/apply/ConfirmSubmitted.tsx](../components/apply/ConfirmSubmitted.tsx) | 98 | ConfirmSubmitted, PendingConfirm | 2 |
 | [lib/aiCache.ts](../lib/aiCache.ts) | 61 | cacheKey, readCache, writeCache | 1 |
 | [lib/aiClient.ts](../lib/aiClient.ts) | 218 | AiMeta, IncompleteStreamError, StreamOptions, TaskOptions, jsonTask, streamTask | 13 |
-| [lib/applyStatus.ts](../lib/applyStatus.ts) | 218 | ApplyStage, ApplySummary, NextAction, StageInfo, applySummary, kitStage, nextApplyAction, queueStage, +1 | 3 |
+| [lib/applyStatus.ts](../lib/applyStatus.ts) | 223 | ApplyStage, ApplySummary, NextAction, StageInfo, applySummary, kitStage, nextApplyAction, queueStage, +1 | 3 |
 | [lib/ats.ts](../lib/ats.ts) | 215 | AtsInfo, AtsKind, atsBadgeTone, detectAts, isVerifiedSource | 5 |
 | [lib/auth.ts](../lib/auth.ts) | 158 | OTP_COOKIE, OTP_MAX_ATTEMPTS, SESSION_COOKIE, SESSION_MAX_AGE_MS, SessionInfo, createSessionToken, generateNonce, generateOtpCode, +6 | 7 |
-| [lib/claimCheck.ts](../lib/claimCheck.ts) | 75 | ClaimReport, confirmMarkers, describeClaims, newClaims | 3 |
+| [lib/claimCheck.ts](../lib/claimCheck.ts) | 120 | ClaimReport, confirmMarkers, describeClaims, newClaims | 4 |
 | [lib/claudePrompt.ts](../lib/claudePrompt.ts) | 110 | ClaudePromptInput, buildClaudeStrategyPrompt | 1 |
 | [lib/clipboard.ts](../lib/clipboard.ts) | 36 | copyText | 2 |
-| [lib/companyBoards.ts](../lib/companyBoards.ts) | 554 | BoardListing, COMPANY_BOARDS, CompanyBoard, htmlToText, jdExcerpt, matchesRole, searchCompanyBoards | 1 |
-| [lib/gemini.ts](../lib/gemini.ts) | 660 | Generated, STREAM_ERROR, STREAM_META, Tier, geminiJson, geminiStream, geminiText, pacificDay, +2 | 1 |
-| [lib/inboxFilters.ts](../lib/inboxFilters.ts) | 56 | isTransactional, trimForStorage | 1 |
-| [lib/jobFilters.ts](../lib/jobFilters.ts) | 291 | BLOCKED_JOB_HOSTS, INDIA_RE, MAX_SAVED_JOBS, countryCode, dedupeJobs, fingerprint, isBlockedListing, matchesLocation, +3 | 10 |
+| [lib/companyBoards.ts](../lib/companyBoards.ts) | 569 | BoardListing, COMPANY_BOARDS, CompanyBoard, htmlToText, jdExcerpt, matchesQuery, matchesRole, searchCompanyBoards | 1 |
+| [lib/gemini.ts](../lib/gemini.ts) | 695 | Generated, STREAM_ERROR, STREAM_META, Tier, geminiJson, geminiStream, geminiText, pacificDay, +2 | 1 |
+| [lib/inboxFilters.ts](../lib/inboxFilters.ts) | 73 | LOCAL_SUMMARY, isTransactional, needsSorting, trimForStorage | 1 |
+| [lib/jobFilters.ts](../lib/jobFilters.ts) | 314 | BLOCKED_JOB_HOSTS, INDIA_RE, MAX_SAVED_JOBS, countryCode, dedupeJobs, fingerprint, isBlockedListing, matchesLocation, +3 | 10 |
 | [lib/jobScore.ts](../lib/jobScore.ts) | 160 | QuickScore, quickScore, requiredYears | 1 |
-| [lib/kv.ts](../lib/kv.ts) | 271 | casWrite, clearAll, deleteField, deleteKey, expire, getMany, getString, hgetallRaw, +10 | 7 |
+| [lib/kv.ts](../lib/kv.ts) | 280 | casWrite, clearAll, deleteField, deleteKey, expire, getMany, getString, hgetallRaw, +10 | 7 |
 | [lib/mail.ts](../lib/mail.ts) | 27 | sendOwnerMail | 2 |
-| [lib/openTabs.ts](../lib/openTabs.ts) | 51 | OpenResult, TAB_BATCH, blockedHint, openTabs | 2 |
+| [lib/openTabs.ts](../lib/openTabs.ts) | 56 | OpenResult, TAB_BATCH, blockedHint, openTabs | 2 |
 | [lib/otp.ts](../lib/otp.ts) | 51 | OTP_TTL_SEC, OtpResult, issueOtp, verifyOtp | 2 |
-| [lib/outcomes.ts](../lib/outcomes.ts) | 227 | BreakdownRow, Funnel, TrackedApplication, applicationStamp, applicationsAt, appliedJobs, breakdown, channelOf, +7 | 7 |
-| [lib/pdf/resumeDoc.tsx](../lib/pdf/resumeDoc.tsx) | 261 | ResumeTemplate, buildLetterPdf, buildResumePdf, downloadBlob, parseResume | 6 |
+| [lib/outcomes.ts](../lib/outcomes.ts) | 265 | BreakdownRow, Funnel, TrackedApplication, applicationStamp, applicationsAt, appliedJobs, breakdown, channelOf, +8 | 7 |
+| [lib/pdf/resumeDoc.tsx](../lib/pdf/resumeDoc.tsx) | 281 | ResumeTemplate, buildLetterPdf, buildResumePdf, downloadBlob, parseResume | 6 |
+| [lib/pdfText.ts](../lib/pdfText.ts) | 56 | pdfSafe, stripMarkdown | 1 |
 | [lib/pool.ts](../lib/pool.ts) | 87 | AI_CONCURRENCY, PoolOutcome, mapPool | 4 |
-| [lib/prompts.ts](../lib/prompts.ts) | 820 | SYSTEM_BASE, TaskDef, TaskTier, systemBase, tasks | 1 |
+| [lib/prompts.ts](../lib/prompts.ts) | 821 | SYSTEM_BASE, TaskDef, TaskTier, systemBase, tasks | 1 |
 | [lib/quota.ts](../lib/quota.ts) | 85 | QuotaInfo, quota | 4 |
 | [lib/rateLimit.ts](../lib/rateLimit.ts) | 79 | RateLimitResult, clientIp, rateLimit, rateLimitPair | 3 |
 | [lib/roleSuggestions.ts](../lib/roleSuggestions.ts) | 88 | roleSuggestions, searchVariants | 1 |
 | [lib/safeUrl.ts](../lib/safeUrl.ts) | 16 | safeHref | 5 |
 | [lib/session.ts](../lib/session.ts) | 64 | currentEpoch, requireSession, revokeAllSessions, revokeSession | 10 |
-| [lib/stableJson.ts](../lib/stableJson.ts) | 22 | stableStringify | 3 |
-| [lib/store.ts](../lib/store.ts) | 742 | defaultProfile, defaultStats, defaultStrategy, store, sync | 20 |
+| [lib/stableJson.ts](../lib/stableJson.ts) | 22 | stableStringify | 4 |
+| [lib/store.ts](../lib/store.ts) | 819 | defaultProfile, defaultStats, defaultStrategy, keepVersions, store, sync | 20 |
 | [lib/syncMerge.ts](../lib/syncMerge.ts) | 227 | COLLECTION_ID, Envelope, IncomingEntry, ListPatch, MAX_CLOCK_SKEW_MS, Resolution, TOMBSTONE_TTL_MS, Tombstones, +7 | 2 |
 | [lib/today.ts](../lib/today.ts) | 177 | TodayInput, TodayItem, appliedKeys, buildToday | 2 |
-| [lib/types.ts](../lib/types.ts) | 363 | AutoTailorPlan, DismissedJob, ImprovementBrief, InboxCursor, InboxMessage, Job, MailCategory, OUTCOME_STAGES, +21 | 22 |
+| [lib/types.ts](../lib/types.ts) | 372 | AutoTailorPlan, DismissedJob, ImprovementBrief, InboxCursor, InboxMessage, Job, MailCategory, OUTCOME_STAGES, +22 | 22 |
+| [lib/undo.ts](../lib/undo.ts) | 38 | UndoOffer, clearUndo, offerUndo, subscribeUndo | 6 |
 | [lib/useCancellable.ts](../lib/useCancellable.ts) | 26 | useCancellable | 4 |
-| [next.config.mjs](../next.config.mjs) | 36 | — | 0 |
+| [next.config.mjs](../next.config.mjs) | 40 | — | 0 |
 | [postcss.config.mjs](../postcss.config.mjs) | 9 | — | 0 |
 | [proxy.ts](../proxy.ts) | 97 | config, proxy | 0 |
-| [tests/agentFields.test.mjs](../tests/agentFields.test.mjs) | 35 | — | 0 |
-| [tests/applyStatus.test.mjs](../tests/applyStatus.test.mjs) | 108 | — | 0 |
-| [tests/gemini.test.mjs](../tests/gemini.test.mjs) | 160 | — | 0 |
-| [tests/helpers.mjs](../tests/helpers.mjs) | 10 | lib | 6 |
-| [tests/jobFilters.test.mjs](../tests/jobFilters.test.mjs) | 108 | — | 0 |
-| [tests/scoring.test.mjs](../tests/scoring.test.mjs) | 128 | — | 0 |
+| [tests/agentFields.test.mjs](../tests/agentFields.test.mjs) | 68 | — | 0 |
+| [tests/applyStatus.test.mjs](../tests/applyStatus.test.mjs) | 113 | — | 0 |
+| [tests/gemini.test.mjs](../tests/gemini.test.mjs) | 174 | — | 0 |
+| [tests/helpers.mjs](../tests/helpers.mjs) | 10 | lib | 9 |
+| [tests/jobFilters.test.mjs](../tests/jobFilters.test.mjs) | 126 | — | 0 |
+| [tests/outcomes.test.mjs](../tests/outcomes.test.mjs) | 50 | — | 0 |
+| [tests/pdfAndTabs.test.mjs](../tests/pdfAndTabs.test.mjs) | 39 | — | 0 |
+| [tests/scoring.test.mjs](../tests/scoring.test.mjs) | 173 | — | 0 |
+| [tests/store.test.mjs](../tests/store.test.mjs) | 133 | — | 0 |
 | [tests/syncMerge.test.mjs](../tests/syncMerge.test.mjs) | 97 | — | 0 |
 | [tests/today.test.mjs](../tests/today.test.mjs) | 81 | — | 0 |
 

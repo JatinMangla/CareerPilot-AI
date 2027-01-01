@@ -40,6 +40,24 @@ test("India filter does not take Indianapolis or Indiana for India", () => {
   assert.equal(matchesLocation("Bengaluru, Karnataka, India", "India"), true);
 });
 
+test("searching Remote returns remote jobs, not every job", () => {
+  assert.equal(matchesLocation("San Francisco", "Remote"), false);
+  assert.equal(matchesLocation("Paris, France", "Anywhere"), false);
+  assert.equal(matchesLocation("Remote - Worldwide", "Remote"), true);
+  assert.equal(matchesLocation("San Francisco", ""), true);
+});
+
+test("several places match any of them", () => {
+  for (const wanted of ["Pune, Hyderabad", "Pune / Hyderabad", "Pune or Hyderabad"]) {
+    assert.equal(matchesLocation("Hyderabad, Telangana", wanted), true, wanted);
+    assert.equal(matchesLocation("Pune", wanted), true, wanted);
+    assert.equal(matchesLocation("Chennai", wanted), false, wanted);
+  }
+  assert.equal(matchesLocation("Chennai", "Pune, India"), false);
+  assert.equal(matchesLocation("Chennai", "India (Remote / Hybrid)"), true);
+  assert.equal(matchesLocation("Chicago, IL", "San Francisco, CA"), false);
+});
+
 test("tier-2 Indian cities count as India", () => {
   for (const city of ["Kochi, Kerala", "Chandigarh", "Nagpur", "Vadodara", "Mysuru", "Bhubaneswar"]) {
     assert.equal(matchesLocation(city, "India"), true, city);

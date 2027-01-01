@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet, pdf } from "@react-pdf/renderer";
+import { pdfSafe, stripMarkdown } from "../pdfText";
 
 /**
  * Turns plain resume text into a polished PDF.
@@ -65,16 +66,31 @@ function looksLikeName(line: string, fallbackName: string): boolean {
 }
 
 export function parseResume(text: string, fallbackName: string): Parsed {
-  const lines = text.replace(/\r\n/g, "\n").split("\n").map((l) => l.trim());
+  let seenFirst = false;
+  const lines = pdfSafe(text.replace(/\r\n/g, "\n"))
+    .split("\n")
+    .map((l) => {
+      const line = stripMarkdown(l.trim());
+      const heading = /^#{1,6}\s+(.+)$/.exec(line);
+      // A markdown heading is a section, except the first line: that is the name.
+      const out = heading ? (seenFirst ? heading[1].toUpperCase() : heading[1]) : line;
+      if (out) seenFirst = true;
+      return out;
+    });
   let i = 0;
   while (i < lines.length && !lines[i]) i++;
 
-  let name = fallbackName;
+  let name = pdfSafe(fallbackName);
   const contact: string[] = [];
 
   if (i < lines.length && looksLikeName(lines[i], fallbackName)) {
     name = lines[i].replace(/\*\*/g, "");
     i++;
+    // A DOCX upload puts a blank line after the name; step over it when what
+    // follows is plainly contact details.
+    let next = i;
+    while (next < lines.length && !lines[next]) next++;
+    if (next > i && /@|\||https?:|\+?\d[\d\s-]{8,}/.test(lines[next] || "")) i = next;
     // contact lines until blank or a real section header (max 3)
     let taken = 0;
     while (i < lines.length && lines[i] && !isSection(lines[i]) && taken < 3) {
@@ -229,6 +245,10 @@ export async function buildLetterPdf(
     title: { fontSize: 9, color: "#555", marginBottom: 18 },
     para: { marginBottom: 8 },
   });
+  // The built-in fonts garble anything outside Windows-1252; see lib/pdfText.ts.
+  senderName = pdfSafe(senderName);
+  title = pdfSafe(title);
+  body = pdfSafe(body).split("\n").map(stripMarkdown).join("\n");
   const doc = (
     <Document title={title} author={senderName}>
       <Page size="A4" style={s.page}>

@@ -3,9 +3,29 @@ import assert from "node:assert/strict";
 import { lib } from "./helpers.mjs";
 
 const { quickScore, requiredYears } = lib("jobScore");
-const { matchesRole, htmlToText, jdExcerpt } = lib("companyBoards");
+const { matchesRole, matchesQuery, htmlToText, jdExcerpt } = lib("companyBoards");
+
+test("common Indian titles are recognised", () => {
+  for (const title of [
+    "Software Development Engineer II",
+    "MERN Stack Developer",
+    "UI/UX Developer",
+    "Engineer II - Web",
+    "Software Engineer, Web",
+  ]) {
+    assert.equal(matchesRole(title, [], 4), true, title);
+  }
+  assert.equal(matchesRole("Engineer, Web Security", [], 4), false);
+});
+
+test("what was typed decides which titles come first", () => {
+  assert.equal(matchesQuery("Java Backend Engineer", "java backend"), true);
+  assert.equal(matchesQuery("Frontend Engineer", "java backend"), false);
+  assert.equal(matchesQuery("Front-End Engineer", "frontend developer"), true);
+  assert.equal(matchesQuery("Backend Developer", "react developer"), false);
+});
 const { newClaims, confirmMarkers } = lib("claimCheck");
-const { isTransactional, trimForStorage } = lib("inboxFilters");
+const { isTransactional, trimForStorage, needsSorting, LOCAL_SUMMARY } = lib("inboxFilters");
 const { safeHref } = lib("safeUrl");
 
 const profile = {
@@ -105,6 +125,31 @@ test("transactional mail is filed locally, job mail never is", () => {
     isTransactional({ subject: "Interview invitation", from: "hr@acme.com", snippet: "Use code 1234 to join" }),
     false
   );
+});
+
+test("fintech recruiters are not filed as bank mail, and a rescan recovers them", () => {
+  const mail = { subject: "Senior React Developer opportunity at a UPI fintech", from: "Asha", snippet: "" };
+  assert.equal(isTransactional(mail), false);
+  assert.equal(
+    isTransactional({ subject: "We are recruiting for our credit card platform", from: "Asha", snippet: "" }),
+    false
+  );
+  assert.equal(needsSorting(mail, { classifiedAt: "2026-12-01", summary: LOCAL_SUMMARY }), true);
+  assert.equal(needsSorting(mail, { classifiedAt: "2026-12-01", summary: "Recruiter" }), false);
+  const bank = { subject: "Rs 500 debited from a/c", from: "HDFC", snippet: "" };
+  assert.equal(needsSorting(bank, { classifiedAt: "2026-12-01", summary: LOCAL_SUMMARY }), false);
+});
+
+test("claim check ignores ordinary words and catches invented counts", () => {
+  const plain = newClaims("Built dashboards.", "Built dashboards with less code, ready to go live, with the rest of the team.");
+  assert.deepEqual(plain.technologies, []);
+  assert.deepEqual(newClaims("Used NodeJS.", "Used Node.js.").technologies, []);
+  assert.deepEqual(newClaims("Led the team.", "Led 12 developers across 8 React apps.").numbers, [
+    "12 developers",
+    "8 React apps",
+  ]);
+  assert.deepEqual(newClaims("Led 12 frontend developers.", "Led 12 developers.").numbers, []);
+  assert.deepEqual(newClaims("Cut load time 40%.", "Cut load time 40 percent in 2019, then left.").numbers, []);
 });
 
 test("storage trim empties non-job mail and caps the list", () => {

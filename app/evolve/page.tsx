@@ -176,7 +176,7 @@ export default function EvolvePage() {
       </div>
 
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
         </div>
       )}

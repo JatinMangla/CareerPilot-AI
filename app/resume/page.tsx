@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { store } from "@/lib/store";
+import { keepVersions, store } from "@/lib/store";
 import { streamTask } from "@/lib/aiClient";
 import { confirmMarkers, describeClaims, newClaims } from "@/lib/claimCheck";
 import type { ImprovementBrief, ResumeData } from "@/lib/types";
@@ -48,6 +48,9 @@ function composeInstructions(brief: ImprovementBrief | null, extra: string): str
   return lines.join("\n");
 }
 
+/** This device only: unsaved typing and an unaccepted rewrite. */
+const DRAFT_KEY = "cp_resume_draft";
+
 export default function ResumePage() {
   const [resume, setResume] = useState<ResumeData | null>(null);
   const [text, setText] = useState("");
@@ -61,6 +64,7 @@ export default function ResumePage() {
   const [busy, setBusy] = useState<"" | "upload" | "improve" | "pdf">("");
   const [error, setError] = useState("");
   const [tpl, setTpl] = useState<"classic" | "modern">("classic");
+  const [loaded, setLoaded] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   // Leaving the page ends the stream, instead of letting it run on unseen and
@@ -71,10 +75,49 @@ export default function ResumePage() {
     const r = store.getResume();
     setResume(r);
     if (r) setText(r.text);
+    // Work that was not saved when the page was left: typing in the editor, or a
+    // finished rewrite still waiting for Accept. Only against the same resume.
+    try {
+      const draft = JSON.parse(window.localStorage.getItem(DRAFT_KEY) || "null");
+      if (draft && draft.base === (r?.updatedAt ?? 0)) {
+        if (draft.text) setText(draft.text);
+        if (draft.aiOutput) {
+          setAiOutput(draft.aiOutput);
+          setAiComplete(true);
+          setClaimNote(describeClaims(newClaims(draft.text || r?.text || "", resumePart(draft.aiOutput))));
+        }
+      }
+    } catch {
+      /* nothing to restore */
+    }
+    setLoaded(true);
     setBrief(store.getBrief());
     const saved = window.localStorage.getItem("cp_pdf_template");
     if (saved === "classic" || saved === "modern") setTpl(saved);
   }, []);
+
+  const dirty = text !== (resume?.text ?? "");
+
+  useEffect(() => {
+    if (!loaded) return;
+    const rewrite = aiComplete ? aiOutput : "";
+    try {
+      if (!dirty && !rewrite) window.localStorage.removeItem(DRAFT_KEY);
+      else {
+        window.localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ base: resume?.updatedAt ?? 0, text: dirty ? text : "", aiOutput: rewrite })
+        );
+      }
+    } catch {
+      /* storage full: the page still works, it just won't resume */
+    }
+  }, [loaded, dirty, text, aiOutput, aiComplete, resume]);
+
+  /** Before something replaces what is in the editor. */
+  function mayReplace(): boolean {
+    return !dirty || window.confirm("You have unsaved changes in the editor. Replace them?");
+  }
 
   /** Keep the on-screen brief and the stored one in step. */
   function updateBrief(next: ImprovementBrief | null) {
@@ -130,16 +173,23 @@ export default function ResumePage() {
 
   function save(newText: string, label: string, fileName?: string) {
     const prev = store.getResume();
+    // Unchanged text is not a new version: a new timestamp split the reply rates
+    // in two and told Validate its report was out of date.
+    if (prev && prev.text === newText && !fileName) {
+      setResume(prev);
+      setText(newText);
+      return;
+    }
     const data: ResumeData = {
       text: newText,
       fileName: fileName ?? prev?.fileName,
       updatedAt: Date.now(),
-      versions: [
+      versions: keepVersions([
         ...(prev?.versions || []),
         ...(prev?.text && prev.text !== newText
           ? [{ text: prev.text, label: `Before: ${label}`, at: prev.updatedAt }]
           : []),
-      ].slice(-15),
+      ]),
     };
     store.setResume(data);
     setResume(data);
@@ -154,6 +204,10 @@ export default function ResumePage() {
     if (file.size > 4 * 1024 * 1024) {
       if (fileRef.current) fileRef.current.value = "";
       return setError("That file is over 4 MB. Upload a smaller one, or paste the text.");
+    }
+    if (!mayReplace()) {
+      if (fileRef.current) fileRef.current.value = "";
+      return;
     }
     setError("");
     setBusy("upload");
@@ -232,7 +286,7 @@ export default function ResumePage() {
       </div>
 
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
         </div>
       )}
@@ -288,14 +342,21 @@ export default function ResumePage() {
             <button
               className="btn-secondary"
               onClick={downloadPdf}
+              // The PDF engine is 1.2MB and loads on demand; start when you reach for it.
+              onPointerEnter={() => void import("@/lib/pdf/resumeDoc")}
+              onFocus={() => void import("@/lib/pdf/resumeDoc")}
               disabled={!text.trim() || busy === "pdf"}
             >
               {busy === "pdf" ? "Generating…" : "⬇ Download PDF"}
             </button>
-            {resume && (
-              <span className="text-xs text-ink-400">
-                Last saved {new Date(resume.updatedAt).toLocaleString()}
-              </span>
+            {dirty ? (
+              <span className="text-xs text-amberx-400">Unsaved changes, kept on this device</span>
+            ) : (
+              resume && (
+                <span className="text-xs text-ink-400">
+                  Last saved {new Date(resume.updatedAt).toLocaleString()}
+                </span>
+              )
             )}
           </div>
 
@@ -309,7 +370,7 @@ export default function ResumePage() {
                   <button
                     key={i}
                     className="w-full text-left rounded-lg px-3 py-2 bg-ink-850 hover:bg-ink-800 text-xs text-ink-300"
-                    onClick={() => setText(v.text)}
+                    onClick={() => mayReplace() && setText(v.text)}
                     title="Load into editor (click Save to keep)"
                   >
                     {v.label} — {new Date(v.at).toLocaleString()}
@@ -496,8 +557,8 @@ function BriefRow({
       <span className="flex-1">{label}</span>
       <button
         onClick={onRemove}
-        title="Remove from the brief"
-        className="shrink-0 text-ink-600 hover:text-coral-400 opacity-0 group-hover:opacity-100 focus:opacity-100"
+        aria-label={`Remove from the brief: ${label}`}
+        className="grid place-items-center w-7 h-7 -my-1 shrink-0 rounded-lg text-sm text-ink-400 hover:text-coral-400 hover:bg-ink-800"
       >
         ×
       </button>

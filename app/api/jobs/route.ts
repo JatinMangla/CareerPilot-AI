@@ -229,9 +229,12 @@ async function fromAdzuna(queries: string[], loc: string, warn: (m: string) => v
               location: r.location?.display_name || "",
               salary:
                 r.salary_min || r.salary_max
-                  ? `₹${Math.round((r.salary_min || 0) / 100000)}-${Math.round(
-                      (r.salary_max || 0) / 100000
-                    )} LPA (listed)`
+                  ? // One end is often missing; "₹5-0 LPA" came from treating it as 0.
+                    `₹${Array.from(
+                      new Set(
+                        [r.salary_min, r.salary_max].filter(Boolean).map((n) => Math.round(n / 100000))
+                      )
+                    ).join("-")} LPA (listed)`
                   : "",
               url: r.redirect_url,
               description: String(r.description || "").slice(0, 1200),

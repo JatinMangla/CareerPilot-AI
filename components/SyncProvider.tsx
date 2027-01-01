@@ -28,11 +28,25 @@ export default function SyncProvider({ children }: { children: React.ReactNode }
         setReady(true);
       }
     };
-    // Revisions make the first sync one small read, so this rarely fires.
+    // A device that has synced before shows what it has at once and syncs behind
+    // it. Every visit used to wait on two or three requests to show data that was
+    // already here. Only a first visit has nothing worth showing yet.
+    if (sync.hasLocalData()) finish();
     const guard = setTimeout(finish, 3000);
 
+    // Until you touch the page there is nothing of yours to lose, so newer data
+    // can simply replace it. After that it is offered, not forced.
+    let touched = false;
+    const touch = () => {
+      touched = true;
+    };
+    window.addEventListener("pointerdown", touch, { once: true, capture: true });
+    window.addEventListener("keydown", touch, { once: true, capture: true });
+
     const unsubscribeData = sync.subscribeData(() => {
-      if (done) setStaleView(true);
+      if (!done) return;
+      if (touched) setStaleView(true);
+      else setGeneration((g) => g + 1);
     });
 
     sync
@@ -59,6 +73,8 @@ export default function SyncProvider({ children }: { children: React.ReactNode }
 
     return () => {
       clearTimeout(guard);
+      window.removeEventListener("pointerdown", touch, { capture: true });
+      window.removeEventListener("keydown", touch, { capture: true });
       unsubscribeData();
       window.removeEventListener("pagehide", onHide);
       window.removeEventListener("beforeunload", onHide);
@@ -140,8 +156,9 @@ export function SyncBadge() {
       title={error || "Click to sync now"}
       className={`flex items-center gap-2 w-full px-3 py-2 rounded-lg text-[11px] hover:bg-ink-800 transition ${map.tone}`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full ${map.dot}`} />
-      {map.label}
+      <span className={`w-1.5 h-1.5 shrink-0 rounded-full ${map.dot}`} />
+      {/* In the text, not only the tooltip: a phone never shows a tooltip. */}
+      <span className="text-left">{state === "error" && error ? error : map.label}</span>
     </button>
   );
 }

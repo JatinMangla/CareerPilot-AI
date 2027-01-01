@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import UsageBanner from "./UsageBanner";
 import SyncProvider, { SyncBadge } from "./SyncProvider";
 import Icon, { type IconName } from "./Icon";
-import { store } from "@/lib/store";
+import UndoToast from "./UndoToast";
+import { store, sync } from "@/lib/store";
 
 /** In the order a job hunt actually runs, rather than one flat list of thirteen. */
 const NAV: { group?: string; items: { href: string; label: string; icon: IconName }[] }[] = [
@@ -57,6 +58,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [inboxCount, setInboxCount] = useState(0);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   // Every page shared one title, so a row of open tabs told you nothing. Rendered
   // here, and React 19 lifts it into <head>. Setting document.title in an effect
@@ -70,12 +72,39 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       ? `${page.label} · CareerPilot`
       : "CareerPilot AI";
 
+  const signedIn = pathname !== "/login";
   useEffect(() => {
-    if (pathname === "/login") return;
-    setInboxCount(
-      store.getInbox().filter((m) => m.actionNeeded && !m.handled && m.category !== "not_job").length
-    );
-  }, [pathname]);
+    if (!signedIn) return;
+    const count = () =>
+      setInboxCount(
+        store.getInbox().filter((m) => m.actionNeeded && !m.handled && m.category !== "not_job").length
+      );
+    count();
+    // On change, not on navigation: the badge stayed wrong after a sync or after
+    // marking mail handled, until you went to another page.
+    return sync.subscribeChanges((key) => {
+      if (key === "cp_inbox") count();
+    });
+  }, [signedIn]);
+
+  // The logo and the browser's Back button navigate too, and left the menu open
+  // over the new page.
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      menuButton.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [open]);
 
   async function logout(everywhere = false) {
     if (everywhere && !confirm("Sign out on every device, including this one?")) return;
@@ -111,6 +140,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                // Every page view prefetched the whole menu, a server call each,
+                // and then asked again on the click anyway.
+                prefetch={false}
                 onClick={() => setOpen(false)}
                 aria-current={active ? "page" : undefined}
                 className={`flex items-center gap-3 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
@@ -190,6 +222,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           CareerPilot <span className="text-neon-400">AI</span>
         </Link>
         <button
+          ref={menuButton}
           onClick={() => setOpen(!open)}
           className="btn-secondary px-3 py-1.5 text-xs"
           aria-expanded={open}
@@ -208,7 +241,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <main className="flex-1 min-w-0 p-4 md:p-8 max-w-6xl">
+      {/* Inert while the menu covers it, or Tab walks into controls you cannot see. */}
+      <main inert={open} className="flex-1 min-w-0 p-4 md:p-8 max-w-6xl">
         <UsageBanner />
         <div className="md:hidden mb-3">
           <SyncBadge />
@@ -216,6 +250,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
     </div>
+    <UndoToast />
     </SyncProvider>
   );
 }

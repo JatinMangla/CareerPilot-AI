@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { store } from "@/lib/store";
+import { offerUndo } from "@/lib/undo";
 import { jsonTask } from "@/lib/aiClient";
 import { mapPool, AI_CONCURRENCY } from "@/lib/pool";
 import { quota } from "@/lib/quota";
@@ -129,16 +130,19 @@ async function analyzeJobs(
   resumeText: string,
   profile: Profile,
   onProgress: (done: number, total: number) => void,
+  /** Called with each batch as it lands, so it can be saved and shown at once. */
+  onBatch: (jobs: Job[]) => void,
   signal?: AbortSignal
 ): Promise<{ analyzed: Job[]; failed: number; batches: number; firstError: string }> {
   const batches: Job[][] = [];
   for (let i = 0; i < targets.length; i += BATCH) batches.push(targets.slice(i, i + BATCH));
 
+  const analyzed: Job[] = [];
   const outcomes = await mapPool(
     batches,
     AI_CONCURRENCY,
-    (batch, _i, sig) =>
-      jsonTask<{ jobs: AnalysisRow[] }>("analyze_jobs", {
+    async (batch, _i, sig) => {
+      const answer = await jsonTask<{ jobs: AnalysisRow[] }>("analyze_jobs", {
         jobs: batch.map((j) => ({
           id: j.id,
           title: j.title,
@@ -150,29 +154,29 @@ async function analyzeJobs(
         })),
         resume: resumeText,
         profile,
-      }, { signal: sig }),
+      }, { signal: sig });
+      const done: Job[] = [];
+      for (const row of answer?.jobs || []) {
+        const src = batch.find((b) => b.id === row.id);
+        if (!src) continue;
+        done.push({
+          ...src,
+          salary: src.salary || row.salary || "",
+          matchScore: row.matchScore,
+          pros: row.pros || [],
+          cons: row.cons || [],
+          jobSecurity: row.jobSecurity || "",
+          futureOutlook: row.futureOutlook || "",
+          recommendation: row.recommendation || "",
+          aiScored: true,
+        });
+      }
+      analyzed.push(...done);
+      onBatch(done);
+    },
     onProgress,
     signal
   );
-
-  const analyzed: Job[] = [];
-  for (const o of outcomes) {
-    for (const row of o.value?.jobs || []) {
-      const src = o.item.find((b) => b.id === row.id);
-      if (!src) continue;
-      analyzed.push({
-        ...src,
-        salary: src.salary || row.salary || "",
-        matchScore: row.matchScore,
-        pros: row.pros || [],
-        cons: row.cons || [],
-        jobSecurity: row.jobSecurity || "",
-        futureOutlook: row.futureOutlook || "",
-        recommendation: row.recommendation || "",
-        aiScored: true,
-      });
-    }
-  }
   const failedOutcomes = outcomes.filter((o) => o.error);
   return {
     analyzed,
@@ -201,9 +205,17 @@ export default function JobsPage() {
   const [sort, setSort] = useState<Sort>("match");
   const [hideApplied, setHideApplied] = useState(true);
   const [applied, setApplied] = useState<Set<string>>(new Set());
+  /** Jobs already prepared, and which Apply tab holds them. */
+  const [prepared, setPrepared] = useState<Map<string, "pilot" | "kits">>(new Map());
 
   useEffect(() => {
     setApplied(appliedJobs());
+    setPrepared(
+      new Map([
+        ...store.getApps().map((a) => [a.jobId, "kits"] as const),
+        ...store.getQueue().filter((q) => q.status !== "failed").map((q) => [q.jobId, "pilot"] as const),
+      ])
+    );
     const profile = store.getProfile();
     setJobs(store.getJobs());
     setHasResume(!!store.getResume()?.text);
@@ -310,24 +322,35 @@ export default function JobsPage() {
       const quick = (live.listings as any[])
         .map((l) => toQuickJob(l, profile))
         .sort((a, b) => b.matchScore - a.matchScore);
-      const top = quick.slice(0, AUTO_ANALYZE);
+
+      // Worth the AI's time: not dismissed, not applied to, not analysed already.
+      // Every repeat search used to re-analyse the same best 40, so nothing below
+      // them was ever reached.
+      const done = new Set([
+        ...store.getJobs().filter((j) => j.aiScored !== false).map((j) => fingerprint(j)),
+        ...Array.from(appliedJobs()),
+      ]);
+      const top = quick
+        .filter((j) => !done.has(fingerprint(j)) && !store.isDismissed(j))
+        .slice(0, AUTO_ANALYZE);
+
+      // Saved and shown before the AI starts. The list stayed empty until the last
+      // batch finished, and closing the tab before then lost the whole search.
+      const { jobs: found, added, pruned } = store.addJobs(quick);
+      setJobs(found);
       setStatus(
         `Found ${quick.length} live listings — AI is analysing the best ${top.length} against your resume…`
       );
 
       const result = await analyzeJobs(top, resume.text, profile, (done, total) =>
         setStatus(`Analysing the best ${top.length} of ${quick.length} listings… ${done}/${total} batches`),
+        (batch) => setJobs(store.addJobs(batch).jobs),
         // Stopping keeps every listing: the ones not yet analysed keep their quick score.
         signal
       );
-      const byId = new Map(result.analyzed.map((j) => [j.id, j]));
-      const all = quick.map((j) => byId.get(j.id) ?? j);
-
-      const { jobs: merged, added, pruned } = store.addJobs(all);
       store.bumpStat("jobsAnalyzed", result.analyzed.length);
-      setJobs(merged);
 
-      const rest = quick.length - result.analyzed.length;
+      const rest = store.getJobs().filter((j) => j.aiScored === false).length;
       setNotice(
         [
           `${added} new job${added === 1 ? "" : "s"} added. ${result.analyzed.length} analysed by AI` +
@@ -361,11 +384,10 @@ export default function JobsPage() {
     try {
       const result = await analyzeJobs(targets, resume.text, store.getProfile(), (done, total) =>
         setStatus(`Analysing ${targets.length} more… ${done}/${total} batches`),
+        (batch) => setJobs(store.addJobs(batch).jobs),
         run.start()
       );
-      const { jobs: merged } = store.addJobs(result.analyzed);
       store.bumpStat("jobsAnalyzed", result.analyzed.length);
-      setJobs(merged);
       setNotice(
         `${result.analyzed.length} more analysed.` +
           (result.failed ? ` ${result.failed} batch(es) failed: ${result.firstError}` : "")
@@ -420,6 +442,10 @@ export default function JobsPage() {
   function dismiss(job: Job) {
     setJobs(store.dismissJob(job));
     setDismissedCount(store.getDismissed().length);
+    offerUndo(`Hidden: ${job.title}`, () => {
+      setJobs(store.undoDismiss(job, job));
+      setDismissedCount(store.getDismissed().length);
+    });
   }
 
   function restoreDismissed() {
@@ -436,6 +462,10 @@ export default function JobsPage() {
   }
 
   const activeFilter = FILTERS.find((f) => f.k === focus)!;
+
+  function searchOnEnter(e: React.KeyboardEvent) {
+    if (e.key === "Enter" && !busy && hasResume) void findJobs();
+  }
 
   return (
     <div className="space-y-6">
@@ -455,6 +485,7 @@ export default function JobsPage() {
             list="role-suggestions"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={searchOnEnter}
             placeholder="Start typing, or pick a suggestion from your profile"
           />
           {/* Suggestions come from your profile: desired roles, current title, and
@@ -482,7 +513,7 @@ export default function JobsPage() {
         </div>
         <div className="flex-1 min-w-[160px]">
           <label className="label" htmlFor="jobs-location">Location</label>
-          <input id="jobs-location" className="input" value={location} onChange={(e) => setLocation(e.target.value)} />
+          <input id="jobs-location" className="input" value={location} onChange={(e) => setLocation(e.target.value)} onKeyDown={searchOnEnter} />
         </div>
         <div className="min-w-[120px]">
           <label className="label" htmlFor="jobs-how-many">How many</label>
@@ -566,7 +597,7 @@ export default function JobsPage() {
       )}
       <RunProgress text={status} onStop={busy ? run.cancel : undefined} />
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
           {offerAiLeads && (
             <div className="mt-2 text-xs text-ink-300">
@@ -682,6 +713,7 @@ export default function JobsPage() {
                 key={job.id}
                 job={job}
                 applied={applied.has(fingerprint(job))}
+                preparedIn={prepared.get(job.id)}
                 onDismiss={() => dismiss(job)}
               />
             ))}
@@ -725,7 +757,17 @@ const SOURCE_LABELS: Record<string, string> = {
   "ai-researched": "AI lead",
 };
 
-function JobCard({ job, applied, onDismiss }: { job: Job; applied: boolean; onDismiss: () => void }) {
+function JobCard({
+  job,
+  applied,
+  preparedIn,
+  onDismiss,
+}: {
+  job: Job;
+  applied: boolean;
+  preparedIn?: "pilot" | "kits";
+  onDismiss: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const posted = postedLabel(job);
   const quick = job.aiScored === false;
@@ -768,7 +810,29 @@ function JobCard({ job, applied, onDismiss }: { job: Job; applied: boolean; onDi
 
       <p className="text-xs text-ink-400 mt-2">{job.recommendation}</p>
 
-      <div className="flex items-center gap-4 mt-3">
+      <div className="flex items-center gap-x-4 gap-y-2 mt-3 flex-wrap">
+        {/* Acting on a job meant finding it again in another page's list. */}
+        {!applied && preparedIn && (
+          <Link href={`/apply?tab=${preparedIn}#prepared`} className="btn-secondary text-xs px-3 py-1.5">
+            Already prepared: open it
+          </Link>
+        )}
+        {!applied && !preparedIn && isVerifiedSource(job.source) && (
+          <Link
+            href={`/apply?tab=pilot&job=${encodeURIComponent(job.id)}#pick`}
+            className="btn-primary text-xs px-3 py-1.5"
+          >
+            Prepare application
+          </Link>
+        )}
+        {job.description && (
+          <Link
+            href={`/tailor?job=${encodeURIComponent(job.id)}`}
+            className="btn-secondary text-xs px-3 py-1.5"
+          >
+            Tailor resume
+          </Link>
+        )}
         <button className="text-xs text-neon-400 hover:underline" onClick={() => setOpen(!open)}>
           {open ? "Hide analysis ▲" : "Full analysis ▼"}
         </button>

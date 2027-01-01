@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { store } from "@/lib/store";
+import { offerUndo } from "@/lib/undo";
 import { jsonTask } from "@/lib/aiClient";
 import { isVerifiedSource } from "@/lib/ats";
 import { isBlockedListing } from "@/lib/jobFilters";
@@ -83,7 +84,9 @@ export default function ReferralsPage() {
   }
 
   function remove(id: string) {
+    const rec = store.getReferrals().find((r) => r.id === id);
     save(store.getReferrals().filter((r) => r.id !== id));
+    if (rec) offerUndo(`Removed: ${rec.company} referral plan`, () => save([...store.getReferrals(), rec]));
   }
 
   function emailIt(rec: ReferralRecord) {
@@ -137,7 +140,7 @@ export default function ReferralsPage() {
       </div>
 
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
         </div>
       )}

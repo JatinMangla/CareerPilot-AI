@@ -32,6 +32,10 @@ const MODULES = [
   "lib/gemini.ts",
   "lib/today.ts",
   "lib/applyStatus.ts",
+  "lib/pdfText.ts",
+  "lib/openTabs.ts",
+  "lib/store.ts",
+  "lib/outcomes.ts",
 ];
 
 export function runTests() {
@@ -68,7 +72,10 @@ export function runTests() {
       cwd: ROOT,
       encoding: "utf8",
       env: { ...process.env, CP_TEST_BUILD: build, FORCE_COLOR: "0" },
+      // The suite takes about two seconds; anything near this is stuck.
+      timeout: 60_000,
     });
+    if (res.error) console.log(`Tests did not finish: ${res.error.message}`);
     const out = `${res.stdout || ""}${res.stderr || ""}`;
     if (res.status !== 0) {
       // Failures only — the passing lines are noise.
@@ -81,7 +88,8 @@ export function runTests() {
       );
       return false;
     }
-    const pass = /# pass (\d+)/.exec(out)?.[1];
+    // "# pass" on Node 20, "ℹ pass" from 23 on.
+    const pass = /(?:#|ℹ) pass (\d+)/.exec(out)?.[1];
     if (pass) console.log(`${pass} tests passed`);
     return true;
   } finally {

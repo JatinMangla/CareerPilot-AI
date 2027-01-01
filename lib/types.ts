@@ -171,7 +171,16 @@ export const OUTCOME_STAGES: OutcomeStage[] = [
   "ghosted",
 ];
 
-export interface PreparedApplication {
+/** When things happened to an application, kept as its stage moves on. */
+export interface OutcomeHistory {
+  /** When you confirmed sending it; `at` is when it was prepared. */
+  sentAt?: number;
+  firstReplyAt?: number;
+  /** The best stage reached, which a later rejection does not erase. */
+  furthest?: OutcomeStage;
+}
+
+export interface PreparedApplication extends OutcomeHistory {
   jobId: string;
   jobTitle: string;
   company: string;
@@ -230,7 +239,7 @@ export type QueueStatus =
   | "submitted"
   | "failed";
 
-export interface QueuedApplication {
+export interface QueuedApplication extends OutcomeHistory {
   jobId: string;
   title: string;
   company: string;

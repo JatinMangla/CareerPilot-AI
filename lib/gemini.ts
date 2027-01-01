@@ -29,6 +29,20 @@ const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
  * past 90s, and a total limit cut it off while tokens were still arriving.
  */
 const CALL_TIMEOUT_MS = 90_000;
+/**
+ * A whole JSON answer at high thinking, which has no tokens to measure a gap by.
+ * At 90s a slow but healthy deep model was cut off, the wait wasted, and the
+ * answer written by a weaker model instead.
+ */
+const DEEP_CALL_TIMEOUT_MS = 150_000;
+/**
+ * For the whole chain. Four models at 90s each is longer than the route may run,
+ * so in a bad spell the platform killed the request at 300s and the user got a
+ * bare 504 rather than a message.
+ */
+const CHAIN_BUDGET_MS = 270_000;
+/** Not worth starting another model with less than this left. */
+const MIN_CALL_MS = 10_000;
 
 export type Tier = "fast" | "standard" | "deep";
 
@@ -259,8 +273,8 @@ function headers(key: string) {
 }
 
 /** The caller's abort signal combined with a per-call timeout. */
-function callSignal(signal?: AbortSignal): AbortSignal {
-  const timeout = AbortSignal.timeout(CALL_TIMEOUT_MS);
+function callSignal(ms: number, signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(Math.max(1, ms));
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
@@ -292,13 +306,13 @@ function apiError(status: number, body: string): Error {
   if (status === 429) {
     return Object.assign(
       new Error(
-        "Every available AI model is rate-limited right now. The free tier resets daily — try again in a few minutes."
+        "Every AI model is rate-limited right now. Short limits clear in a minute or two; the daily one resets in the early afternoon, India time."
       ),
       { status }
     );
   }
   if (status === 400 && /API key/i.test(body)) {
-    return Object.assign(new Error("Invalid GEMINI_API_KEY."), { status });
+    return Object.assign(new Error("Google rejected the AI key. Create a new one at aistudio.google.com/apikey, set it as GEMINI_API_KEY, and redeploy."), { status });
   }
   if (status === 408 || status === 504) {
     return Object.assign(new Error("The AI took too long to answer. Try again."), { status: 504 });
@@ -312,7 +326,15 @@ function apiError(status: number, body: string): Error {
       { status: 502 }
     );
   }
-  return Object.assign(new Error(`Gemini error ${status}: ${body.slice(0, 300)}`), { status });
+  console.error("[gemini] request refused", { status, body: body.slice(0, 300) });
+  return Object.assign(
+    new Error(
+      status === 401 || status === 403
+        ? "Google refused the GEMINI_API_KEY. Check that the key is active and has access to the Gemini API."
+        : `The AI could not process this request (error ${status}). Try again with less text.`
+    ),
+    { status }
+  );
 }
 
 type CallResult =
@@ -328,6 +350,8 @@ async function callModel(
   spec: ModelSpec,
   build: () => string,
   key: string,
+  timeoutMs: number,
+  deadline: number,
   signal?: AbortSignal,
   attempts = 2
 ): Promise<CallResult> {
@@ -341,7 +365,7 @@ async function callModel(
         method: "POST",
         headers: headers(key),
         body: build(),
-        signal: callSignal(signal),
+        signal: callSignal(Math.min(timeoutMs, deadline - Date.now()), signal),
       });
       // Inside the try: the timeout also covers reading the body, and escaping
       // from here reached the user as a raw "operation was aborted".
@@ -395,12 +419,16 @@ async function generate(
   // `fallback` means the tier's first-choice model did not answer, which is not the
   // same as "not the first one tried" once a cooling model has been moved back.
   const preferred = models[0]?.id;
+  const deadline = Date.now() + CHAIN_BUDGET_MS;
 
   for (const spec of order(models)) {
+    if (deadline - Date.now() < MIN_CALL_MS) throw apiError(504, "out of time");
     const result = await callModel(
       spec,
       () => requestBody(spec, system, user, maxTokens, thinking, schema),
       key,
+      tier === "deep" ? DEEP_CALL_TIMEOUT_MS : CALL_TIMEOUT_MS,
+      deadline,
       signal
     );
 
@@ -523,9 +551,14 @@ export function geminiStream(
 
       const preferred = models[0]?.id;
       const chain = order(models);
+      const deadline = Date.now() + CHAIN_BUDGET_MS;
 
       for (let index = 0; index < chain.length; index++) {
         if (emitted) break;
+        if (deadline - Date.now() < MIN_CALL_MS) {
+          lastStatus = 504;
+          break;
+        }
         const spec = chain[index];
         let finish = "";
         // Fires when nothing has arrived for CALL_TIMEOUT_MS. Rearmed per read.
@@ -533,7 +566,9 @@ export function geminiStream(
         let timer: ReturnType<typeof setTimeout> | undefined;
         const arm = () => {
           clearTimeout(timer);
-          timer = setTimeout(() => stalled.abort(), CALL_TIMEOUT_MS);
+          // Once text is flowing only the gap matters; before that, so does the chain.
+          const ms = emitted ? CALL_TIMEOUT_MS : Math.min(CALL_TIMEOUT_MS, Math.max(1, deadline - Date.now()));
+          timer = setTimeout(() => stalled.abort(), ms);
         };
 
         const readFrame = (frame: string) => {

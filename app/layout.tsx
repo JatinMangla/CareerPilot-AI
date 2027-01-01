@@ -7,7 +7,8 @@ import Shell from "@/components/Shell";
 // Named apart from Tailwind's own --font-* theme keys, which point at these.
 const display = Space_Grotesk({ subsets: ["latin"], variable: "--next-font-display" });
 const body = Sora({ subsets: ["latin"], variable: "--next-font-body" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--next-font-mono" });
+// Not preloaded: most pages never show it, and it was 40% of the font download.
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--next-font-mono", preload: false });
 
 // No `title`: components/Shell.tsx renders it per page.
 export const metadata: Metadata = {
