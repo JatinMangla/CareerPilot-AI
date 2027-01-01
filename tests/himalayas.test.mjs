@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { lib } from "./helpers.mjs";
 
 const { coversLocation, requestCount, searchHimalayas, toListing } = lib("himalayas");
-const { isExpired, matchesLocation, pruneJobs, shareOut } = lib("jobFilters");
+const { isExpired, matchesLocation, pruneJobs, shareOut, spreadCompanies } = lib("jobFilters");
 const { detectAts, isVerifiedSource } = lib("ats");
 
 const now = Date.now();
@@ -63,6 +63,18 @@ test("results are shared between sources, without gaps, duplicates or excluded j
   const jobs = (source, ...titles) => titles.map((title) => ({ title, company: "Acme", source }));
   const out = shareOut([jobs("board", "A", "B"), jobs("him", "B", "C", "D", "E"), []], 4, new Set(["acme::c"]));
   assert.deepEqual(out.map((j) => `${j.source}:${j.title}`), ["board:A", "him:D", "board:B", "him:E"]);
+});
+
+test("one employer cannot fill the top of the list, and none of its jobs are lost", () => {
+  const jobs = [
+    ...["A", "B", "C", "D", "E"].map((title) => ({ title, company: title === "B" ? "Acme Pvt Ltd" : "Acme" })),
+    { title: "F", company: "Other" },
+    ...["G", "H", "I", "J"].map((title) => ({ title, company: "Unknown" })),
+  ];
+  const order = (list) => list.map((j) => j.title).join("");
+  assert.equal(order(spreadCompanies(jobs)), "ABCFGHIJDE");
+  assert.equal(order(shareOut([jobs], 4)), "ABCF");
+  assert.equal(shareOut([jobs.slice(0, 5)], 10).length, 5);
 });
 
 test("a closed listing is dropped unless an application refers to it", () => {

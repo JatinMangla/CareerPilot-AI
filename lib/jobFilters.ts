@@ -259,6 +259,30 @@ export function isExpired(job: { expiresAt?: string }, now = Date.now()): boolea
   return !!job.expiresAt && +new Date(job.expiresAt) <= now;
 }
 
+/** Jobs one employer may have near the top of a list. */
+export const PER_COMPANY = 3;
+
+/**
+ * Moves an employer's jobs past the first few to the end, keeping the order.
+ *
+ * Some consultancies post a dozen near-identical roles, and they filled the top of
+ * the list, the AI's batch and "Top 10 matches". Moved rather than dropped: they
+ * are real openings, and a search with little else to show still shows them.
+ */
+export function spreadCompanies<T extends { company?: string }>(jobs: T[], max = PER_COMPANY): T[] {
+  const count = new Map<string, number>();
+  const first: T[] = [];
+  const rest: T[] = [];
+  for (const job of jobs) {
+    const key = normalizeCompany(job.company);
+    const n = (count.get(key) || 0) + 1;
+    count.set(key, n);
+    // No name is not an employer, so those are not counted as one.
+    (n <= max || !key || key === "unknown" ? first : rest).push(job);
+  }
+  return [...first, ...rest];
+}
+
 /**
  * Fills one result list from several sources, one from each in turn.
  *
@@ -282,10 +306,10 @@ export function shareOut<T extends { title?: string; company?: string }>(
     })
   );
   const out: T[] = [];
-  for (let i = 0; out.length < limit && queues.some((q) => i < q.length); i++) {
-    for (const q of queues) if (i < q.length && out.length < limit) out.push(q[i]);
+  for (let i = 0; queues.some((q) => i < q.length); i++) {
+    for (const q of queues) if (i < q.length) out.push(q[i]);
   }
-  return out;
+  return spreadCompanies(out).slice(0, limit);
 }
 
 /** Saved matches kept on a device. At about 2.5KB each, roughly 1.5MB of 5MB. */

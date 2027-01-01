@@ -14,7 +14,7 @@
  * ~120 boards / 15k+ live postings, which is what makes a real search possible.
  */
 
-import { dedupeJobs, fingerprint, reachableLocation, INDIA_RE } from "./jobFilters";
+import { dedupeJobs, fingerprint, reachableLocation, spreadCompanies, INDIA_RE } from "./jobFilters";
 
 export interface CompanyBoard {
   slug: string;
@@ -580,7 +580,7 @@ export async function searchCompanyBoards(opts: {
    * result budget on copies of one job — the user's "why am I seeing the same
    * job over and over" — and then had nothing left for the other 120 boards.
    */
-  const shortlist = dedupeJobs(matched).slice(0, limit);
+  const shortlist = spreadCompanies(dedupeJobs(matched)).slice(0, limit);
   await fillGreenhouseDescriptions(shortlist, deadline + 8_000);
   return shortlist;
 }
