@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { store } from "@/lib/store";
+import { keepVersions, store } from "@/lib/store";
 import { jsonTask, streamTask } from "@/lib/aiClient";
 import { confirmMarkers, describeClaims, newClaims } from "@/lib/claimCheck";
 import type { TailorPlan, ResumeData } from "@/lib/types";
@@ -27,23 +27,42 @@ export default function TailorPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [hasResume, setHasResume] = useState(true);
+  const [savedNote, setSavedNote] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   // Leaving the page ends the stream, instead of letting it run on unseen and
   // spend the day's free quota.
   useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
-    setHasResume(!!store.getResume()?.text);
+    const resume = store.getResume();
+    setHasResume(!!resume?.text);
     // Pick up a plan in progress. It used to live only in React state, so
     // leaving the page threw away an AI plan and every answer typed into it.
     try {
       const saved = JSON.parse(window.localStorage.getItem(DRAFT_KEY) || "null");
-      if (saved?.plan) {
+      // "Tailor resume" on a job card brings its description along.
+      const jobId = new URLSearchParams(window.location.search).get("job");
+      const job = jobId ? store.getJobs().find((j) => j.id === jobId) : undefined;
+      const fromJob = job?.description
+        ? `${job.title} at ${job.company}\n${job.location}\n\n${job.description}`
+        : "";
+      if (
+        fromJob &&
+        saved?.jd !== fromJob &&
+        (!saved?.plan || window.confirm("You have a tailoring plan in progress for another job. Replace it with this one?"))
+      ) {
+        setJd(fromJob);
+      } else if (saved?.plan) {
+        if (saved.output) {
+          setOutput(saved.output);
+          setComplete(true);
+          setClaimNote(describeClaims(newClaims(resume?.text || "", saved.output)));
+        }
         setJd(saved.jd || "");
         setPlan(saved.plan);
         setAccepted(saved.accepted || {});
         setAnswers(saved.answers || {});
-        setStage("review");
+        setStage(saved.output ? "result" : "review");
       } else if (saved?.jd) {
         setJd(saved.jd);
       }
@@ -55,11 +74,17 @@ export default function TailorPage() {
   useEffect(() => {
     try {
       if (!jd && !plan) window.localStorage.removeItem(DRAFT_KEY);
-      else window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ jd, plan, accepted, answers }));
+      else {
+        // The finished resume too: it cost the most, and leaving lost it.
+        window.localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ jd, plan, accepted, answers, output: complete ? output : "" })
+        );
+      }
     } catch {
       /* storage full — the page still works, it just won't resume */
     }
-  }, [jd, plan, accepted, answers]);
+  }, [jd, plan, accepted, answers, output, complete]);
 
   async function makePlan() {
     const resume = store.getResume();
@@ -73,8 +98,15 @@ export default function TailorPage() {
         jobDescription: jd,
         profile: store.getProfile(),
       });
+      const all = Object.fromEntries(p.changes.map((c) => [c.id, true]));
+      // Written here as well as by the effect, which never runs if you have left.
+      try {
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ jd, plan: p, accepted: all, answers: {} }));
+      } catch {
+        /* storage full */
+      }
       setPlan(p);
-      setAccepted(Object.fromEntries(p.changes.map((c) => [c.id, true])));
+      setAccepted(all);
       setAnswers({});
       setStage("review");
     } catch (err: any) {
@@ -137,16 +169,20 @@ export default function TailorPage() {
       text: output.trim(),
       fileName: prev?.fileName,
       updatedAt: Date.now(),
-      versions: [
+      versions: keepVersions([
         ...(prev?.versions || []),
-        ...(prev?.text ? [{ text: prev.text, label: "Before: tailoring", at: prev.updatedAt }] : []),
-      ].slice(-15),
+        ...(prev?.text
+          ? [{ text: prev.text, label: `Before tailoring to: ${jd.trim().split("\n")[0].slice(0, 60)}`, at: prev.updatedAt }]
+          : []),
+      ]),
     };
     store.setResume(data);
     setStage("input");
     setPlan(null);
     setOutput("");
+    setComplete(false);
     setJd("");
+    setSavedNote(true);
   }
 
   return (
@@ -171,8 +207,18 @@ export default function TailorPage() {
       )}
 
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
+        </div>
+      )}
+
+      {savedNote && stage === "input" && (
+        <div role="status" className="alert-success">
+          Saved as your resume.{" "}
+          <Link href="/resume" className="underline">
+            Download it as a PDF
+          </Link>
+          . Your previous version is in Version history there, ready to go back to.
         </div>
       )}
 

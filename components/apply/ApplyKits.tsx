@@ -9,7 +9,8 @@ import { isVerifiedSource } from "@/lib/ats";
 import { fingerprint, isBlockedListing } from "@/lib/jobFilters";
 import { openTabs, blockedHint, TAB_BATCH } from "@/lib/openTabs";
 import { safeHref } from "@/lib/safeUrl";
-import { appliedJobs, applicationStamp } from "@/lib/outcomes";
+import { appliedJobs, applicationStamp, withOutcome } from "@/lib/outcomes";
+import { offerUndo } from "@/lib/undo";
 import { copyText } from "@/lib/clipboard";
 import { useCancellable } from "@/lib/useCancellable";
 import RunProgress from "@/components/RunProgress";
@@ -81,11 +82,13 @@ export default function ApplyKits() {
   }, []);
 
   function togglePortal(p: string) {
-    if (!profile) return;
-    const portals = profile.portals.includes(p)
-      ? profile.portals.filter((x) => x !== p)
-      : [...profile.portals, p];
-    const next = { ...profile, portals };
+    // From the store: saving this page's own copy put back whatever another
+    // device had changed in the profile since the page opened.
+    const latest = store.getProfile();
+    const portals = latest.portals.includes(p)
+      ? latest.portals.filter((x) => x !== p)
+      : [...latest.portals, p];
+    const next = { ...latest, portals };
     setProfile(next);
     store.setProfile(next);
   }
@@ -120,7 +123,7 @@ export default function ApplyKits() {
     setError("");
     setBusy(true);
     const portal = profile?.portals[0] || "LinkedIn";
-    const added: PreparedApplication[] = [];
+    let outOfQuota: Error | null = null;
     try {
       /*
        * These were prepared one at a time, so ten jobs meant ten deep-tier round
@@ -132,37 +135,45 @@ export default function ApplyKits() {
       const outcomes = await mapPool(
         targets,
         AI_CONCURRENCY,
-        (job, _i, sig) =>
-          jsonTask<{
+        async (job, _i, sig) => {
+          // Every model is rate-limited: the rest would only hear the same answer.
+          if (outOfQuota) throw outOfQuota;
+          let prep: {
             coverLetter: string;
             tailoredHighlights: string[];
             screeningAnswers: { question: string; answer: string }[];
-          }>("prepare_application", { resume: resume.text, job, portal, profile }, { signal: sig }),
+          };
+          try {
+            prep = await jsonTask("prepare_application", { resume: resume.text, job, portal, profile }, { signal: sig });
+          } catch (err: any) {
+            if (/rate-limited|quota/i.test(err?.message || "")) outOfQuota = err;
+            throw err;
+          }
+          // Saved as it lands, so closing the tab keeps every finished kit.
+          updateApps((all) => [
+            ...all.filter((a) => a.jobId !== job.id),
+            {
+              jobId: job.id,
+              jobTitle: job.title,
+              company: job.company,
+              portal,
+              url: job.url || portalSearchUrl(portal, job),
+              status: "prepared",
+              coverLetter: prep.coverLetter,
+              tailoredHighlights: prep.tailoredHighlights,
+              screeningAnswers: prep.screeningAnswers,
+              at: Date.now(),
+              // Recorded now: by the time it is sent the job may have left the list,
+              // and the channel and score with it.
+              source: job.source,
+              matchScore: job.matchScore,
+            },
+          ]);
+          store.bumpStat("applicationsPrepared");
+        },
         (done, total) => setProgress(`Preparing applications… ${done}/${total} done`),
         signal
       );
-
-      for (const { item: job, value: prep } of outcomes) {
-        if (!prep) continue;
-        added.push({
-          jobId: job.id,
-          jobTitle: job.title,
-          company: job.company,
-          portal,
-          url: job.url || portalSearchUrl(portal, job),
-          status: "prepared",
-          coverLetter: prep.coverLetter,
-          tailoredHighlights: prep.tailoredHighlights,
-          screeningAnswers: prep.screeningAnswers,
-          at: Date.now(),
-          // Recorded now: by the time it is sent the job may have left the list,
-          // and the channel and score with it.
-          source: job.source,
-          matchScore: job.matchScore,
-        });
-      }
-      if (added.length) store.bumpStat("applicationsPrepared", added.length);
-      updateApps((all) => [...all, ...added]);
 
       const failed = outcomes.filter((o) => o.error);
       if (failed.length) {
@@ -229,7 +240,7 @@ export default function ApplyKits() {
   /** What happened after applying — this is what makes the funnel meaningful. */
   function setOutcome(jobId: string, outcome: OutcomeStage) {
     updateApps((all) =>
-      all.map((a) => (a.jobId === jobId ? { ...a, outcome, outcomeAt: Date.now() } : a))
+      all.map((a) => (a.jobId === jobId ? withOutcome(a, outcome) : a))
     );
   }
 
@@ -243,16 +254,29 @@ export default function ApplyKits() {
    */
   function removeApp(jobId: string, hideJob: boolean) {
     const app = apps.find((a) => a.jobId === jobId);
+    const listed = jobs.find((j) => j.id === jobId);
+    if (
+      app?.status === "applied" &&
+      !window.confirm(`You submitted this application to ${app.company}. Delete the record of it?`)
+    )
+      return;
     if (hideJob) {
       const job = jobs.find((j) => j.id === jobId);
       const target = job || (app && { title: app.jobTitle, company: app.company });
       if (target) setJobs(store.dismissJob(target));
     }
     updateApps((all) => all.filter((a) => a.jobId !== jobId));
+    if (app) {
+      offerUndo(`Removed: ${app.jobTitle}`, () => {
+        if (hideJob) setJobs(store.undoDismiss(listed || { title: app.jobTitle, company: app.company }, listed));
+        updateApps((all) => [...all.filter((a) => a.jobId !== jobId), app]);
+      });
+    }
   }
 
   function dismissJob(job: Job) {
     setJobs(store.dismissJob(job));
+    offerUndo(`Hidden: ${job.title}`, () => setJobs(store.undoDismiss(job, job)));
   }
 
   /** Open the applications you haven't submitted yet, one tab each. */
@@ -281,15 +305,15 @@ export default function ApplyKits() {
   }
 
   // Sent through Auto-Pilot counts too, by company and title rather than id.
-  const applied = appliedJobs();
-  const unprepared = jobs
-    .filter(
-      (j) =>
-        !apps.some((a) => a.jobId === j.id) &&
-        !isBlockedListing(j.url, j.company) &&
-        !applied.has(fingerprint(j))
-    )
-    .sort((a, b) => b.matchScore - a.matchScore);
+  const unprepared = useMemo(() => {
+    const applied = appliedJobs();
+    const prepared = new Set(apps.map((a) => a.jobId));
+    return jobs
+      .filter(
+        (j) => !prepared.has(j.id) && !isBlockedListing(j.url, j.company) && !applied.has(fingerprint(j))
+      )
+      .sort((a, b) => b.matchScore - a.matchScore);
+  }, [jobs, apps]);
   const selectedCount = unprepared.filter((j) => selected[j.id]).length;
 
   // Paged for rendering only. Selection and "select top N" stay over the whole
@@ -390,7 +414,7 @@ export default function ApplyKits() {
       </div>
 
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
         </div>
       )}
@@ -448,31 +472,33 @@ export default function ApplyKits() {
           >
             <input
               type="checkbox"
-              className="accent-[#17c996] w-4 h-4"
+              className="accent-[#17c996] w-5 h-5 shrink-0"
               checked={!!selected[job.id]}
               onChange={(e) => setSelected({ ...selected, [job.id]: e.target.checked })}
             />
+            <span className="min-w-0 flex-1 flex items-center gap-x-3 gap-y-1 flex-wrap">
             <span className="text-sm text-ink-100">{job.title}</span>
             <span className="text-xs text-ink-400">@ {job.company}</span>
-            <span className="ml-auto flex items-center gap-2">
+            <span className="sm:ml-auto flex items-center gap-2">
               {!isVerifiedSource(job.source) && (
                 <span className="badge-red" title="AI-researched lead: the role and link may not exist, so no kit is prepared for it">
                   ⚠ unverified
                 </span>
               )}
               <span className="badge-green">{job.aiScored === false ? `~${job.matchScore}` : `${job.matchScore}%`}</span>
-              <button
-                className="text-[11px] text-coral-400 hover:underline"
-                title="Hide this job for good"
-                aria-label={`Hide ${job.title} at ${job.company} for good`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  dismissJob(job);
-                }}
-              >
-                ✕
-              </button>
             </span>
+            </span>
+            <button
+              className="grid place-items-center w-8 h-8 -mr-1.5 shrink-0 rounded-lg text-xs text-coral-400 hover:bg-ink-700"
+              title="Not interested: hide this job"
+              aria-label={`Hide ${job.title} at ${job.company}`}
+              onClick={(e) => {
+                e.preventDefault();
+                dismissJob(job);
+              }}
+            >
+              ✕
+            </button>
           </label>
         ))}
         <Pager
@@ -494,7 +520,7 @@ export default function ApplyKits() {
 
       {/* Prepared applications */}
       {apps.length > 0 && (
-        <div className="space-y-4">
+        <div id="prepared" className="space-y-4 scroll-mt-20">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h2 className="h2">Your kits</h2>

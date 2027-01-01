@@ -55,6 +55,8 @@ export default function InterviewPage() {
    *  switching voice off mid-answer still spoke. */
   const voiceRef = useRef(true);
   const starting = useRef(false);
+  /** Goes up when this interview is over: a new one began, or the page was left. */
+  const session = useRef(0);
 
   useEffect(() => {
     const saved = loadSession();
@@ -77,6 +79,7 @@ export default function InterviewPage() {
 
   useEffect(() => {
     return () => {
+      session.current++;
       turnAbort.current?.abort();
       streamRef.current?.getTracks().forEach((t) => t.stop());
       window.speechSynthesis?.cancel();
@@ -99,7 +102,14 @@ export default function InterviewPage() {
       // A second start used to open a new camera stream without closing the first.
       streamRef.current?.getTracks().forEach((t) => t.stop());
       try {
+        const mine = ++session.current;
         const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        // You left while the browser was asking for permission. Nothing else would
+        // ever have switched the camera off again.
+        if (mine !== session.current) {
+          s.getTracks().forEach((t) => t.stop());
+          return;
+        }
         streamRef.current = s;
         setTimeout(() => {
           if (videoRef.current) videoRef.current.srcObject = s;
@@ -160,6 +170,8 @@ export default function InterviewPage() {
     if (!input.trim() || busy || !mode) return;
     // Stop listening first: the recogniser kept running and typed the answer
     // just sent back into the box.
+    // And its last result arrives after stop(), so that is not wanted either.
+    if (recogRef.current) recogRef.current.onresult = null;
     recogRef.current?.stop?.();
     setListening(false);
     const history: Turn[] = [...turns, { role: "you", text: input.trim() }];
@@ -196,7 +208,12 @@ export default function InterviewPage() {
       setInput((finalText + " " + interim).trim());
     };
     r.onend = () => setListening(false);
-    r.onerror = () => setListening(false);
+    r.onerror = (e: any) => {
+      setListening(false);
+      if (e?.error === "not-allowed" || e?.error === "service-not-allowed") {
+        setError("The browser is blocking the microphone. Allow it for this site in the address bar, or type your answer.");
+      }
+    };
     r.start();
     setListening(true);
   }
@@ -232,6 +249,8 @@ export default function InterviewPage() {
   }
 
   function reset() {
+    session.current++;
+    starting.current = false;
     turnAbort.current?.abort();
     setBusy(false);
     recogRef.current?.stop?.();
@@ -257,7 +276,7 @@ export default function InterviewPage() {
           </p>
         </div>
         {error && (
-          <div className="alert-error">
+          <div role="alert" className="alert-error">
             {error}
           </div>
         )}
@@ -313,7 +332,7 @@ export default function InterviewPage() {
       </div>
 
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
         </div>
       )}

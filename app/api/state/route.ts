@@ -167,6 +167,12 @@ export async function POST(req: Request) {
       try {
         revs = await casWrite(writes);
       } catch (err: any) {
+        // Only when scripts are not available at all. Any other failure is a bad
+        // moment: writing without the guard then could overwrite another device,
+        // so it is reported and the browser tries again.
+        if (!/unknown command|not supported|unsupported|not allowed|not available/i.test(err?.message || "")) {
+          throw err;
+        }
         // EVAL unavailable (a Redis without Lua): write without the guard rather
         // than stop syncing. Rare races then fall back to the old behaviour.
         console.error("[state] atomic write unavailable, writing unguarded", err?.message);

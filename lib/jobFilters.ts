@@ -123,8 +123,28 @@ const US_STATE_TAIL_RE =
  * this is applied to their results on our side rather than trusted to them.
  */
 export function matchesLocation(location: string | undefined, wanted: string): boolean {
-  const want = (wanted || "").toLowerCase().trim();
-  if (!want || want === "remote" || want === "anywhere") return true;
+  if (!(wanted || "").trim()) return true;
+  return wantedPlaces(wanted).some((place) => matchesPlace(location, place));
+}
+
+/**
+ * "Pune, Hyderabad" is two places, and matched neither while it was treated as
+ * one. "Pune, India" is one: the country there only says where Pune is.
+ */
+function wantedPlaces(wanted: string): string[] {
+  const parts = wanted
+    .toLowerCase()
+    .split(/[,/|;()]|\bor\b/)
+    .map((p) => p.trim())
+    .filter((p) => p && !/^(hybrid|on-?site|office)$/.test(p));
+  const cities = parts.filter((p) => p !== "india" && INDIA_RE.test(p));
+  const kept = cities.length ? parts.filter((p) => p !== "india") : parts;
+  // "CA" in "San Francisco, CA" would match inside almost any other place name.
+  const named = kept.filter((p) => p.length > 2);
+  return named.length ? named : [wanted.toLowerCase().trim()];
+}
+
+function matchesPlace(location: string | undefined, want: string): boolean {
 
   // Periods stripped: "Remote - U.S." otherwise slips past OTHER_REGION_RE,
   // because \b needs a word character next to that final "." and finds none.
@@ -137,6 +157,9 @@ export function matchesLocation(location: string | undefined, wanted: string): b
     !OTHER_REGION_RE.test(l) &&
     !US_STATE_TAIL_RE.test((location || "").trim());
 
+  // Was "everything matches", so a search for Remote returned on-site jobs in
+  // San Francisco and Paris.
+  if (/^(remote|anywhere|work from home|wfh)$/.test(want)) return openRemote();
   if (want.includes("india")) {
     return INDIA_RE.test(l) || openRemote();
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { store, defaultStats } from "@/lib/store";
 import { buildToday, type TodayItem } from "@/lib/today";
 import { quota, type QuotaInfo } from "@/lib/quota";
@@ -49,7 +49,9 @@ export default function Dashboard() {
     interviewRate: 0,
   });
 
-  useEffect(() => {
+  // Before the first paint, or the Today list arrives after it and pushes
+  // everything below down the page.
+  useLayoutEffect(() => {
     setResume(store.getResume());
     setValidation(store.getValidation());
     setToday(
@@ -105,7 +107,7 @@ export default function Dashboard() {
             <Link
               key={item.key}
               href={item.href}
-              className="card p-4 flex items-start gap-3.5 transition hover:border-ink-600 group"
+              className="card min-w-0 p-4 flex items-start gap-3.5 transition hover:border-ink-600 group"
             >
               <span
                 className={`mt-0.5 grid place-items-center w-9 h-9 shrink-0 rounded-lg font-display font-bold text-sm ${TONE[item.tone]}`}

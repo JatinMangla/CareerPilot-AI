@@ -32,9 +32,14 @@ export function openTabs(urls: string[]): OpenResult {
   for (const raw of urls) {
     const url = safeHref(raw);
     if (!url) continue;
-    const win = window.open(url, "_blank", "noopener,noreferrer");
-    if (win) opened++;
-    else blocked++;
+    // Not the "noopener" feature: with it window.open returns null even when the
+    // tab opens, so every tab was reported as blocked and no application was ever
+    // marked opened. Cutting the opener by hand gives the same isolation.
+    const win = window.open(url, "_blank");
+    if (win) {
+      win.opener = null;
+      opened++;
+    } else blocked++;
   }
   return { opened, blocked };
 }

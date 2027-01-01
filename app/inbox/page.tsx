@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { store } from "@/lib/store";
+import { offerUndo } from "@/lib/undo";
 import { jsonTask } from "@/lib/aiClient";
 import { mapPool, AI_CONCURRENCY } from "@/lib/pool";
 import { Pager, usePaged } from "@/components/Pager";
-import { isTransactional, trimForStorage } from "@/lib/inboxFilters";
+import { LOCAL_SUMMARY, isTransactional, needsSorting, trimForStorage } from "@/lib/inboxFilters";
 import { applicationsAt, recordOutcome, trackedApplications, type TrackedApplication } from "@/lib/outcomes";
 import { useCancellable } from "@/lib/useCancellable";
 import RunProgress from "@/components/RunProgress";
@@ -65,7 +66,7 @@ export default function InboxPage() {
    * mail that had never been stored, and that mail could never be fetched again.
    * Storing first makes an interruption cost a repeat, not a hole.
    */
-  async function commitPage(page: InboxMessage[], cursor: InboxCursor, signal?: AbortSignal) {
+  async function commitPage(page: InboxMessage[], cursor: InboxCursor | null, signal?: AbortSignal) {
     const profile = store.getProfile();
     const classified: Record<string, any> = {};
     const BATCH = 12;
@@ -78,13 +79,13 @@ export default function InboxPage() {
     const now0 = new Date().toISOString();
     const toClassify: InboxMessage[] = [];
     for (const m of page) {
-      if (known.get(m.uid)?.classifiedAt) continue;
+      if (!needsSorting(m, known.get(m.uid))) continue;
       if (isTransactional(m)) {
         classified[m.uid] = {
           uid: m.uid,
           category: "not_job",
           relevance: 0,
-          summary: "Filed on this device as account/transaction mail — not sent to the AI.",
+          summary: LOCAL_SUMMARY,
           classifiedAt: now0,
         };
         continue;
@@ -142,7 +143,7 @@ export default function InboxPage() {
     for (const m of merged) {
       const prev = byUid.get(m.uid);
       if (!prev) byUid.set(m.uid, m);
-      else if (prev.classifiedAt) byUid.set(m.uid, { ...m, ...prev });
+      else if (!needsSorting(m, prev) || !m.classifiedAt) byUid.set(m.uid, { ...m, ...prev });
       else byUid.set(m.uid, { ...prev, ...m, handled: prev.handled });
     }
     const all = trimForStorage(
@@ -153,7 +154,7 @@ export default function InboxPage() {
     setMessages(all);
 
     // Only now is it safe to say this mail has been seen.
-    if (!failedBatches.length) store.setInboxCursor(cursor);
+    if (cursor && !failedBatches.length) store.setInboxCursor(cursor);
     store.setLastSync(new Date().toISOString());
     setLastSync(store.getLastSync());
 
@@ -182,6 +183,18 @@ export default function InboxPage() {
       let leftover = 0;
       const days = rescan ?? 14;
       const MAX_ROUNDS = 8; // up to ~640 emails per click
+      // A rescan reaches back only `days`. Moving the cursor to its newest mail
+      // would skip anything between the last sync and the start of that window.
+      let keepCursor = !!rescan && stored.uid > 0;
+
+      // Mail stored by an earlier run that the AI never sorted: a batch failed, or
+      // the model left one out of its answer. Once a later page moved the cursor
+      // it was never fetched again, so it stayed hidden for good.
+      const unsorted = store.getInbox().filter((m) => !m.classifiedAt && !m.category).slice(0, 80);
+      if (unsorted.length) {
+        setProgress(`Sorting ${unsorted.length} emails left over from last time…`);
+        classifyError = await commitPage(unsorted, null, signal);
+      }
 
       for (let round = 0; round < MAX_ROUNDS; round++) {
         if (signal.aborted) break;
@@ -214,6 +227,7 @@ export default function InboxPage() {
           store.setInboxCursor({ uid: 0, uidValidity: validity });
           setNotice(`Gmail reset its message ids — rescanning the last ${days} days from scratch.`);
           afterUid = 0;
+          keepCursor = false;
           continue;
         }
         validity = data.uidValidity || validity;
@@ -225,9 +239,13 @@ export default function InboxPage() {
         if (page.length) {
           fetched += page.length;
           setProgress(`Reading ${page.length} emails…`);
-          const err = await commitPage(page, { uid: afterUid, uidValidity: validity }, signal);
+          const err = await commitPage(
+            page,
+            keepCursor ? null : { uid: afterUid, uidValidity: validity },
+            signal
+          );
           if (err) classifyError = err;
-        } else {
+        } else if (!keepCursor) {
           store.setInboxCursor({ uid: afterUid, uidValidity: validity });
         }
 
@@ -236,6 +254,7 @@ export default function InboxPage() {
       }
 
       if (!fetched) {
+        if (classifyError) setError(`Some mail couldn't be sorted: ${classifyError}`);
         setNotice(
           rescan
             ? `Rescanned the last ${days} days — nothing job-related turned up.`
@@ -270,6 +289,11 @@ export default function InboxPage() {
     const next = store.getInbox().map((m) => (m.uid === uid ? { ...m, handled: true } : m));
     store.setInbox(next);
     setMessages(next);
+    offerUndo("Marked handled", () => {
+      const back = store.getInbox().map((m) => (m.uid === uid ? { ...m, handled: false } : m));
+      store.setInbox(back);
+      setMessages(back);
+    });
   }
 
   function replyTo(m: InboxMessage) {
@@ -370,7 +394,7 @@ export default function InboxPage() {
         </div>
       )}
       {error && (
-        <div className="alert-error whitespace-pre-wrap">
+        <div role="alert" className="alert-error whitespace-pre-wrap">
           {error}
         </div>
       )}

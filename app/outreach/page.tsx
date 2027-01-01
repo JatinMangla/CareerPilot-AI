@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { store } from "@/lib/store";
 import { jsonTask } from "@/lib/aiClient";
+import { confirmMarkers } from "@/lib/claimCheck";
 import { Pager, usePaged } from "@/components/Pager";
 import type { SentEmail } from "@/lib/types";
 import CopyButton from "@/components/CopyButton";
@@ -64,10 +65,25 @@ export default function OutreachPage() {
     setCompany(e.company || "");
     setReplyOf(null);
     setFollowUpOf(e.id);
+    // Whatever was being written was for someone else, and Send would be live.
+    setSubject("");
+    setBody("");
+    setNote("");
+    setCc("");
     setContext(
       `I sent this on ${new Date(e.at).toLocaleDateString()} and haven't heard back. Write a short, polite follow-up that adds one new reason I'm a fit — do not repeat the original email.\n\nOriginal:\n${e.body}`
     );
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  /**
+   * A new recipient or mode means this is no longer that reply or follow-up.
+   * Left set, the email threaded into the wrong conversation and closed the
+   * wrong inbox mail and reminder.
+   */
+  function unlink() {
+    setReplyOf(null);
+    setFollowUpOf(null);
   }
 
   /** Ends a reminder: they replied elsewhere, or it isn't worth chasing. */
@@ -114,6 +130,19 @@ export default function OutreachPage() {
   async function send() {
     if (!to.trim()) return setError("Who should this go to? Add the HR email.");
     if (!subject.trim() || !body.trim()) return setError("Generate or write the email first.");
+    const resumeText = attachResume ? store.getResume()?.text : "";
+    if (attachResume && !resumeText) {
+      return setError("There is no resume to attach. Add one, or untick \"Attach resume\".");
+    }
+    const open = confirmMarkers(`${subject}\n${body}\n${resumeText}`);
+    if (
+      open &&
+      !window.confirm(
+        `${open} "[confirm …]" note${open > 1 ? "s are" : " is"} still in this email or the attached resume. Send anyway?`
+      )
+    ) {
+      return;
+    }
     setError("");
     setSuccess("");
     setBusy("send");
@@ -232,7 +261,7 @@ export default function OutreachPage() {
       )}
 
       {error && (
-        <div className="alert-error whitespace-pre-wrap">
+        <div role="alert" className="alert-error whitespace-pre-wrap">
           {error}
         </div>
       )}
@@ -249,7 +278,10 @@ export default function OutreachPage() {
             {(["new", "reply"] as Mode[]).map((m) => (
               <button
                 key={m}
-                onClick={() => setMode(m)}
+                onClick={() => {
+                  if (m !== mode) unlink();
+                  setMode(m);
+                }}
                 aria-pressed={mode === m}
                 className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold border transition ${
                   mode === m
@@ -270,7 +302,10 @@ export default function OutreachPage() {
                 type="email"
                 placeholder="hr@company.com"
                 value={to}
-                onChange={(e) => setTo(e.target.value)}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                  unlink();
+                }}
               />
             </div>
             <div>
@@ -345,7 +380,7 @@ export default function OutreachPage() {
           <button
             className="btn-primary w-full"
             onClick={compose}
-            disabled={busy === "compose" || !hasResume}
+            disabled={!!busy || !hasResume}
           >
             {busy === "compose" ? "Writing…" : "✦ Write my email"}
           </button>
@@ -396,7 +431,7 @@ export default function OutreachPage() {
             <button
               className="btn-primary"
               onClick={send}
-              disabled={busy === "send" || !subject.trim() || !body.trim()}
+              disabled={!!busy || !subject.trim() || !body.trim()}
             >
               {busy === "send" ? "Sending…" : "➤ Send from my Gmail"}
             </button>

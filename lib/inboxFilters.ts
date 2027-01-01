@@ -14,12 +14,29 @@ const TRANSACTIONAL_RE =
   /\b(otp|one[- ]time (pass(word|code)|code)|verification code|security code|sign[- ]in (code|attempt|alert)|login (code|alert)|password reset|reset your password|2-step|two-factor|debited|credited|transaction|a\/c|account statement|e-?statement|credit card|debit card|upi|emi\b|payment (received|successful|due|failed)|invoice|receipt|order (confirmed|placed|shipped)|has been (shipped|delivered)|out for delivery|your order|refund|recharge|bill (is )?(generated|due))\b/i;
 
 const JOBISH_RE =
-  /\b(job|jobs|interview|application|applied|apply|role|position|opening|hiring|recruit|career|candidate|resume|cv|offer letter|hr\b)\b/i;
+  /\b(jobs?|interview\w*|applications?|applied|apply|roles?|positions?|openings?|hiring|hire|recruit\w*|talent|careers?|candidat\w*|opportunit\w*|vacanc\w*|developers?|engineers?|front-?end|full-?stack|resume|cv|offer letter|hr)\b/i;
 
 export function isTransactional(m: Pick<InboxMessage, "subject" | "from" | "snippet">): boolean {
   const text = `${m.subject || ""} ${m.snippet || ""}`;
   if (JOBISH_RE.test(`${text} ${m.from || ""}`)) return false;
   return TRANSACTIONAL_RE.test(text);
+}
+
+/** Marks mail filed by the rule above rather than by the AI. */
+export const LOCAL_SUMMARY = "Filed on this device as account/transaction mail — not sent to the AI.";
+
+/**
+ * Whether a freshly fetched message still needs sorting, given the stored copy.
+ * A verdict from the local rule does not count once the rule no longer agrees:
+ * an earlier version hid recruiters' mail that mentioned UPI or credit cards, and
+ * a rescan has to be able to bring it back.
+ */
+export function needsSorting(
+  fresh: Pick<InboxMessage, "subject" | "from" | "snippet">,
+  stored?: Pick<InboxMessage, "classifiedAt" | "summary">
+): boolean {
+  if (!stored?.classifiedAt) return true;
+  return stored.summary === LOCAL_SUMMARY && !isTransactional(fresh);
 }
 
 /** Job mail is kept whole up to this; beyond it only replies need more context. */

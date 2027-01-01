@@ -108,7 +108,7 @@ export default function ValidatePage() {
       )}
 
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
         </div>
       )}

@@ -29,7 +29,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { classify, valueFor, matchPreparedAnswer, pickOption, SKIP_INTENTS } from "./fields.mjs";
+import { classify, valueFor, matchPreparedAnswer, pickOption, yesNo, SKIP_INTENTS } from "./fields.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const QUEUE_FILE = path.join(HERE, "apply-queue.json");
@@ -264,6 +264,13 @@ async function fillFields(frame, fields, app, profile, resumePath, report) {
     report.needsYou.push({ field: key || "choice", why: "unanswered choice" });
   };
 
+  // Questions whose options include a plain Yes or No, the only ones answered here.
+  const yesNoQuestions = new Set(
+    fields
+      .filter((f) => (f.type === "radio" || f.type === "checkbox") && /\b(yes|no)\b/i.test(f.optionLabel || ""))
+      .map((f) => f.label || f.name)
+  );
+
   for (const f of fields) {
     const loc = frame.locator(`[data-cp-idx="${f.idx}"]`).first();
     if ((await loc.count()) === 0) continue;
@@ -324,7 +331,14 @@ async function fillFields(frame, fields, app, profile, resumePath, report) {
         if (f.type === "radio" || f.required) flagChoice(f);
         continue;
       }
-      const wantsYes = /^\s*(yes|true|i am|authorized|indian citizen)/i.test(prepared.answer);
+      // Only a plain yes or no is acted on. Anything else used to count as No, so
+      // "Open to relocation" ticked No; and "I am not authorized" counted as Yes.
+      const choice = yesNo(prepared.answer);
+      if (!choice || !yesNoQuestions.has(f.label || f.name)) {
+        if (f.type === "radio" || f.required) flagChoice(f);
+        continue;
+      }
+      const wantsYes = choice === "yes";
       const optionText = (f.optionLabel || "").toLowerCase();
       const isYesOption = /\byes\b/.test(optionText);
       const isNoOption = /\bno\b/.test(optionText);
@@ -333,7 +347,12 @@ async function fillFields(frame, fields, app, profile, resumePath, report) {
           report.needsYou.push({ field: f.label, why: "low-confidence choice" });
           continue;
         }
-        await loc.check({ timeout: 5000 }).catch(() => {});
+        try {
+          await loc.check({ timeout: 5000 });
+        } catch {
+          flagChoice(f);
+          continue;
+        }
         report.filled.push({ field: f.label, value: wantsYes ? "Yes" : "No" });
         log(c.green(`   ✓ ${wantsYes ? "Yes" : "No"} → "${(f.label || "").slice(0, 60)}"`));
       }

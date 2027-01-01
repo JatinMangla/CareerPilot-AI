@@ -1,6 +1,39 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classify, matchPreparedAnswer, pickOption, valueFor } from "../agent/fields.mjs";
+import { classify, matchPreparedAnswer, pickOption, valueFor, yesNo } from "../agent/fields.mjs";
+
+const qa = (question, answer = "Yes") => ({ question, answer, confidence: "high" });
+
+test("a prepared answer is only used for the question it answers", () => {
+  const auth = qa("Are you authorized to work in India without visa sponsorship?");
+  assert.equal(matchPreparedAnswer("Do you require visa sponsorship?", [auth]), null);
+  assert.equal(matchPreparedAnswer("Are you authorized to work in India?", [auth]), auth);
+  assert.equal(matchPreparedAnswer("Experience with Java?", [qa("Experience with JavaScript?")]), null);
+  const react = qa("How many years of experience do you have with React?", "5");
+  assert.equal(matchPreparedAnswer("Years of experience with Angular", [react]), null);
+  assert.equal(matchPreparedAnswer("Years of React experience *", [react]), react);
+});
+
+test("only a plain yes or no ticks a box", () => {
+  assert.equal(yesNo("Yes, immediately"), "yes");
+  assert.equal(yesNo("No"), "no");
+  assert.equal(yesNo("Open to relocation"), null);
+  assert.equal(yesNo("I am not authorized"), null);
+  assert.equal(yesNo("No problem with that"), null);
+});
+
+test("relocation and authorization are not read as your location", () => {
+  assert.equal(classify("Are you willing to relocate to this location?"), "relocate");
+  assert.equal(classify("Are you authorized to work in this location?"), "authorized");
+  assert.equal(classify("Name *"), "full_name");
+  assert.equal(classify("Current location"), "location");
+});
+
+test("an unclassified text question uses its prepared answer", () => {
+  const app = { screeningAnswers: [qa("Describe a project you built", "A design system")] };
+  assert.equal(valueFor(null, "Tell us about a project you built", app, { name: "A B" }).value, "A design system");
+  assert.equal(valueFor("gender", "Gender", app, { name: "A B" }), null);
+});
 
 // Each label here was once answered wrongly on a real application form.
 test("trap labels are not given a wrong answer", () => {

@@ -172,14 +172,19 @@ export interface NextAction {
  * machine more jobs" — confirming comes before opening more tabs, because an
  * unconfirmed batch is what makes the whole record untrustworthy.
  */
-export function nextApplyAction(s: ApplySummary, jobsWaiting: number): NextAction {
+export function nextApplyAction(
+  s: ApplySummary,
+  jobsWaiting: number,
+  /** Auto-Pilot's own share, so the link opens the tab that has the work. */
+  pilot: ApplySummary = s
+): NextAction {
   if (s.needsYou > 0)
     return {
       headline: `Answer the questions on ${s.needsYou} job${s.needsYou === 1 ? "" : "s"} below`,
       detail:
         "The AI found something it would have to claim that your resume does not say yet. " +
         "It will not write it without your yes.",
-      href: "/apply?tab=pilot",
+      href: "/apply?tab=pilot#prepared",
       cta: "Review them",
     };
   if (s.opened > 0)
@@ -188,7 +193,7 @@ export function nextApplyAction(s: ApplySummary, jobsWaiting: number): NextActio
       detail:
         "These were opened in tabs for you. Tick the ones you actually pressed Submit on — " +
         "until you do, they are not counted as applications anywhere.",
-      href: "/apply",
+      href: `/apply?tab=${pilot.opened > 0 ? "pilot" : "kits"}#confirm`,
       cta: "Confirm now",
     };
   if (s.ready > 0)
@@ -197,7 +202,7 @@ export function nextApplyAction(s: ApplySummary, jobsWaiting: number): NextActio
       detail:
         "Each opens in its own tab with the tailored resume, cover letter and answers beside it. " +
         "You read it and press Submit.",
-      href: "/apply",
+      href: `/apply?tab=${pilot.ready > 0 ? "pilot" : "kits"}#prepared`,
       cta: "Open them",
     };
   if (jobsWaiting > 0)
@@ -205,7 +210,7 @@ export function nextApplyAction(s: ApplySummary, jobsWaiting: number): NextActio
       headline: `Prepare applications for ${jobsWaiting} matched job${jobsWaiting === 1 ? "" : "s"}`,
       detail:
         "Pick the ones worth applying for. The AI tailors each one, then hands it back to you to send.",
-      href: "/apply?tab=pilot",
+      href: "/apply?tab=pilot#pick",
       cta: "Pick jobs",
     };
   return {

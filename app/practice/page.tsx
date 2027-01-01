@@ -177,7 +177,7 @@ export default function PracticePage() {
       </div>
 
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
         </div>
       )}

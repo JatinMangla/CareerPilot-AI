@@ -18,7 +18,8 @@ import type {
   DismissedJob,
 } from "./types";
 import { fingerprint, pruneJobs, sourceRank } from "./jobFilters";
-import { diffList, hashList, isCollection, type IncomingEntry } from "./syncMerge";
+import { stableStringify } from "./stableJson";
+import { diffList, hashList, isCollection, type IncomingEntry, type ListPatch } from "./syncMerge";
 
 const KEYS = {
   resume: "cp_resume",
@@ -66,6 +67,22 @@ let pushTimer: ReturnType<typeof setTimeout> | null = null;
 let pushing: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 const dataListeners = new Set<(keys: string[]) => void>();
+const changeListeners = new Set<(key: string) => void>();
+
+/**
+ * Any stored value changed, here or from another device. The browser's own
+ * "storage" event only fires in other tabs, which is why the Apply board used to
+ * re-parse every list every two seconds.
+ */
+function notifyChange(key: string) {
+  changeListeners.forEach((fn) => {
+    try {
+      fn(key);
+    } catch {
+      /* ignore listener errors */
+    }
+  });
+}
 
 function notify() {
   listeners.forEach((fn) => {
@@ -79,6 +96,7 @@ function notify() {
 
 /** Tells open pages that another device's data just replaced theirs. */
 function notifyData(keys: string[]) {
+  keys.forEach(notifyChange);
   dataListeners.forEach((fn) => {
     try {
       fn(keys);
@@ -88,9 +106,17 @@ function notifyData(keys: string[]) {
   });
 }
 
+/** Keys whose last save did not fit on this device. */
+const unsaved = new Set<string>();
+const STORAGE_FULL =
+  "This device's storage is full, so the last change was not saved here. The Job Inbox is the usual cause — a sync there trims old non-job mail.";
+
 function setSyncState(s: SyncState, err = "") {
-  syncState = s;
-  syncError = err;
+  // A sync that finishes must not hide that something was never saved: the badge
+  // said "Synced" and the change was gone on the next reload.
+  const full = s === "idle" && unsaved.size > 0;
+  syncState = full ? "error" : s;
+  syncError = full ? STORAGE_FULL : err;
   notify();
 }
 
@@ -108,13 +134,12 @@ function read<T>(key: string, fallback: T): T {
 function safeSet(key: string, raw: string): boolean {
   try {
     window.localStorage.setItem(key, raw);
+    unsaved.delete(key);
     return true;
   } catch (err) {
     console.error(`[store] could not save "${key}" — storage full?`, err);
-    setSyncState(
-      "error",
-      "This device's storage is full, so the last change was not saved here. The Job Inbox is the usual cause — a sync there trims old non-job mail."
-    );
+    unsaved.add(key);
+    setSyncState("error", STORAGE_FULL);
     return false;
   }
 }
@@ -134,6 +159,15 @@ function saveBase(key: string, value: unknown) {
   safeSet(BASE_KEY, JSON.stringify(base));
 }
 
+/** Moves a list's synced copy forward by a patch the server has accepted. */
+function advanceBase(key: string, patch: ListPatch) {
+  const base = read<Record<string, Record<string, string>>>(BASE_KEY, {});
+  const next = { ...(patch.full ? {} : base[key]), ...hashList(key, patch.changed) };
+  for (const id of patch.removed) delete next[id];
+  base[key] = next;
+  safeSet(BASE_KEY, JSON.stringify(base));
+}
+
 /**
  * The unsynced set is persisted, not held in memory. In memory it died with the
  * tab — close the app offline and the change was never uploaded at all.
@@ -142,6 +176,7 @@ function saveBase(key: string, value: unknown) {
 function write<T>(key: string, value: T): boolean {
   if (typeof window === "undefined") return false;
   if (!safeSet(key, JSON.stringify(value))) return false;
+  notifyChange(key);
   if (DEVICE_ONLY.has(key)) return true;
   const meta = readMeta();
   meta[key] = Date.now();
@@ -208,7 +243,7 @@ function pendingPayload(): Pending | null {
 /** Applies the server's answer to a push: new revisions, and any merged values. */
 function applyResults(
   results: Record<string, { rev: number; at: number; value?: unknown }>,
-  snapshot: Record<string, number>
+  { data, snapshot }: Pending
 ) {
   const meta = readMeta();
   const revs = readRevs();
@@ -216,15 +251,27 @@ function applyResults(
   const changed: string[] = [];
 
   for (const [k, r] of Object.entries(results)) {
-    // Changed again while the request was in flight: stay dirty, and keep the
-    // old revision so the next push is merged rather than fast-forwarded.
-    if (meta[k] !== snapshot[k]) continue;
+    // Changed again while the request was in flight: stay dirty, but record what
+    // the server now has. Without that, an item added in this push and deleted
+    // before it returned was in neither the base nor the next diff, so the
+    // deletion was never sent and the item came back.
+    if (meta[k] !== snapshot[k]) {
+      if (data[k]?.patch) advanceBase(k, data[k].patch!);
+      // Nothing was merged in, so what was sent is exactly the new revision. If
+      // something was, the old revision stays and the next push is merged too.
+      if (r.value === undefined) revs[k] = r.rev;
+      continue;
+    }
     revs[k] = r.rev;
     if (r.value !== undefined) {
+      // The save made while the tab was being hidden moves the revision on, so the
+      // normal push after it is answered with this device's own data. That is not
+      // news from another device, and must not raise the "Newer data" banner.
+      const same = stableStringify(read<unknown>(k, null)) === stableStringify(r.value);
       if (!safeSet(k, JSON.stringify(r.value))) continue;
       meta[k] = r.at;
       saveBase(k, r.value);
-      changed.push(k);
+      if (!same) changed.push(k);
     } else {
       saveBase(k, read<unknown>(k, null));
     }
@@ -293,6 +340,8 @@ async function push(): Promise<void> {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ data: pending.data }),
+        // A request that never answers held the one-push-at-a-time lock for good.
+        signal: AbortSignal.timeout(45_000),
       });
       if (res.status === 401) return authExpired();
       const d = await res.json().catch(() => ({}));
@@ -301,7 +350,7 @@ async function push(): Promise<void> {
         schedulePush(res.status === 409 ? 2000 : 15000);
         return;
       }
-      applyResults(d.results || {}, pending.snapshot);
+      applyResults(d.results || {}, pending);
       setSyncState("idle");
     } catch (err: any) {
       setSyncState("error", err.message);
@@ -402,12 +451,13 @@ async function pull(): Promise<boolean> {
         revs[k] = entry.rev;
         continue;
       }
+      const same = stableStringify(read<unknown>(k, null)) === stableStringify(entry.value);
       if (safeSet(k, JSON.stringify(entry.value))) {
         meta[k] = entry.at;
         revs[k] = entry.rev;
         dirty.delete(k);
         saveBase(k, entry.value);
-        changed.push(k);
+        if (!same) changed.push(k);
       }
     }
 
@@ -436,6 +486,13 @@ export const sync = {
     return pull();
   },
   pushNow: () => push(),
+  /** Whether this device already holds data worth showing before a sync finishes. */
+  hasLocalData: () => Object.keys(readRevs()).length > 0 || !!read<unknown>(KEYS.resume, null),
+  /** Called with a key each time its stored value changes, whatever changed it. */
+  subscribeChanges(fn: (key: string) => void) {
+    changeListeners.add(fn);
+    return () => void changeListeners.delete(fn);
+  },
   /** Save immediately and durably; safe to call while the page is closing. */
   flush: flushBeacon,
   getState: () => ({ state: syncState, error: syncError }),
@@ -530,6 +587,14 @@ function dismissedFps(): Set<string> {
   );
 }
 
+/**
+ * Bounds the resume history without losing the oldest entry, which is the resume
+ * you started from. Dropping from the front lost it after fifteen saves.
+ */
+export function keepVersions<T>(versions: T[], max = 15): T[] {
+  return versions.length <= max ? versions : [versions[0], ...versions.slice(1 - max)];
+}
+
 export const store = {
   getResume: () => read<ResumeData | null>(KEYS.resume, null),
   setResume: (r: ResumeData) => write(KEYS.resume, r),
@@ -580,6 +645,18 @@ export const store = {
       KEYS.dismissed,
       read<DismissedJob[]>(KEYS.dismissed, []).filter((d) => d.fp !== fp)
     ),
+
+  /** Takes back a dismissal and puts the job itself back in the list. */
+  undoDismiss: (target: { title?: string; company?: string }, job?: Job): Job[] => {
+    const fp = fingerprint(target);
+    store.undismiss(fp);
+    const jobs = read<Job[]>(KEYS.jobs, []);
+    if (job && !jobs.some((j) => fingerprint(j) === fp)) {
+      jobs.push(job);
+      write(KEYS.jobs, jobs);
+    }
+    return jobs;
+  },
 
   clearDismissed: () => write<DismissedJob[]>(KEYS.dismissed, []),
 

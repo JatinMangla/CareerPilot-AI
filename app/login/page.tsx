@@ -8,7 +8,14 @@ type Mode = "otp-send" | "otp-verify" | "password";
 /** Where the proxy said you were headed. A path on this site, or the dashboard. */
 function nextPath(): string {
   const next = new URLSearchParams(window.location.search).get("next") || "/";
-  return /^\/(?![/\\])/.test(next) ? next : "/";
+  // Judged by the URL parser, not a pattern: it drops tabs and newlines, so
+  // "/<tab>/evil.com" looked like a local path and led to another site.
+  try {
+    const url = new URL(next, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : "/";
+  } catch {
+    return "/";
+  }
 }
 
 export default function LoginPage() {
@@ -193,7 +200,7 @@ export default function LoginPage() {
             </div>
           )}
           {error && (
-            <div className="text-sm text-coral-400 bg-coral-500/10 border border-coral-500/25 rounded-xl px-3 py-2">
+            <div role="alert" className="text-sm text-coral-400 bg-coral-500/10 border border-coral-500/25 rounded-xl px-3 py-2">
               {error}
             </div>
           )}

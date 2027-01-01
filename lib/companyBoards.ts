@@ -30,11 +30,9 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   // ---- India-based / heavy India hiring ----
   { slug: "razorpaysoftwareprivatelimited", name: "Razorpay", ats: "greenhouse", yc: true, india: true },
   { slug: "groww", name: "Groww", ats: "greenhouse", yc: true, india: true },
-  { slug: "postman", name: "Postman", ats: "greenhouse", india: true },
   { slug: "zetaglobal", name: "Zeta", ats: "greenhouse", india: true },
   { slug: "truecaller", name: "Truecaller", ats: "greenhouse", india: true },
   { slug: "hackerrank", name: "HackerRank", ats: "greenhouse", yc: true, india: true },
-  { slug: "thoughtworks", name: "Thoughtworks", ats: "greenhouse", india: true },
   { slug: "turing", name: "Turing", ats: "greenhouse", india: true },
   { slug: "paytm", name: "Paytm", ats: "lever", india: true },
   { slug: "meesho", name: "Meesho", ats: "lever", yc: true, india: true },
@@ -61,14 +59,12 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   { slug: "scaleai", name: "Scale AI", ats: "greenhouse", yc: true, india: true },
   { slug: "gusto", name: "Gusto", ats: "greenhouse", yc: true, india: true },
   { slug: "webflow", name: "Webflow", ats: "greenhouse", yc: true, india: true },
-  { slug: "amplitude", name: "Amplitude", ats: "greenhouse", yc: true, india: true },
   { slug: "mixpanel", name: "Mixpanel", ats: "greenhouse", yc: true, india: true },
   { slug: "replit", name: "Replit", ats: "ashby", yc: true, india: true },
   { slug: "supabase", name: "Supabase", ats: "ashby", yc: true, india: true },
   { slug: "render", name: "Render", ats: "ashby", yc: true, india: true },
   { slug: "railway", name: "Railway", ats: "ashby", yc: true, india: true },
   { slug: "resend", name: "Resend", ats: "ashby", yc: true, india: true },
-  { slug: "cursor", name: "Cursor (Anysphere)", ats: "ashby", yc: true },
   { slug: "posthog", name: "PostHog", ats: "ashby", yc: true, india: true },
 
   // ---- Remote-first / global engineering ----
@@ -98,8 +94,6 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   { slug: "anthropic", name: "Anthropic", ats: "greenhouse", india: true },
   { slug: "duolingo", name: "Duolingo", ats: "greenhouse" },
   { slug: "calendly", name: "Calendly", ats: "greenhouse", india: true },
-  { slug: "udemy", name: "Udemy", ats: "greenhouse", india: true },
-  { slug: "coursera", name: "Coursera", ats: "greenhouse", india: true },
   { slug: "khanacademy", name: "Khan Academy", ats: "greenhouse", india: true },
   { slug: "lucidsoftware", name: "Lucid Software", ats: "greenhouse", india: true },
   { slug: "peloton", name: "Peloton", ats: "greenhouse", india: true },
@@ -127,7 +121,6 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   { slug: "matchgroup", name: "Match Group", ats: "lever", india: true },
   { slug: "ro", name: "Ro", ats: "lever" },
   { slug: "wealthfront", name: "Wealthfront", ats: "lever" },
-  { slug: "secureframe", name: "Secureframe", ats: "lever", india: true },
   { slug: "ninjavan", name: "Ninja Van", ats: "lever", india: true },
   { slug: "ramp", name: "Ramp", ats: "ashby", india: true },
   { slug: "linear", name: "Linear", ats: "ashby" },
@@ -137,7 +130,6 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   { slug: "sardine", name: "Sardine", ats: "ashby", india: true },
   { slug: "perplexity", name: "Perplexity", ats: "ashby", india: true },
   { slug: "warp", name: "Warp", ats: "ashby" },
-  { slug: "browserbase", name: "Browserbase", ats: "ashby" },
   { slug: "modal", name: "Modal", ats: "ashby" },
   { slug: "temporal", name: "Temporal", ats: "ashby", india: true },
   { slug: "prefect", name: "Prefect", ats: "ashby", india: true },
@@ -184,6 +176,10 @@ const STRONG_HINTS = [
   "typescript",
   "ui engineer",
   "ui developer",
+  "ui/ux developer",
+  "ui/ux engineer",
+  "ux engineer",
+  "mern",
   "web engineer",
   "web developer",
   "next.js",
@@ -201,6 +197,7 @@ const WEAK_HINTS = [
   "full-stack",
   "software engineer",
   "software developer",
+  "software development engineer",
   "application engineer",
   "member of technical staff",
   "sde",
@@ -269,8 +266,11 @@ const WEAK_RE = hintRe(WEAK_HINTS);
 const HARDWARE_RE =
   /\b(hardware|mechanical|electrical|firmware|asic|analog|rtl|vlsi|silicon|fpga|pcb|circuit|physical design)\b/i;
 
+/** "Engineer II - Web", "Software Engineer, Web": the team says it, not the title. */
+const WEB_TEAM_RE = /\b(engineer|developer|sde)\b[^a-z]*(i{1,3}|iv|\d)?[^a-z]*\bweb\b(?!\s*(security|3))/i;
+
 function roleRank(title: string): number {
-  if (STRONG_RE.test(title)) return 2;
+  if (STRONG_RE.test(title) || WEB_TEAM_RE.test(title)) return 2;
   if (WEAK_RE.test(title)) return 1;
   return 0;
 }
@@ -303,6 +303,18 @@ export function matchesRole(title: string, extraTerms: string[], years = 2): boo
   if (STAFF_RE.test(t) && years < 8) return false;
   if (rank > 0) return true;
   return extraTerms.some((w) => w.length > 3 && !GENERIC_TERMS.has(w) && t.includes(w));
+}
+
+/**
+ * Whether the title names what was typed, leaving out words like "developer".
+ * Ranking never looked at the query, so "java backend" listed frontend roles
+ * first and the limit then cut the backend ones off.
+ */
+export function matchesQuery(title: string, query: string): boolean {
+  const spell = (s: string) => s.toLowerCase().replace(/\b(front|back|full)[\s-]end\b/g, "$1end").replace(/\bfull[\s-]stack\b/g, "fullstack");
+  const words = spell(query).split(/[^a-z0-9+#]+/).filter((w) => w.length > 1 && w !== "js" && !GENERIC_TERMS.has(w));
+  const have = new Set(spell(title).split(/[^a-z0-9+#]+/));
+  return words.some((w) => have.has(w));
 }
 
 /* ---------------- descriptions ---------------- */
@@ -528,7 +540,10 @@ export async function searchCompanyBoards(opts: {
 
   // Frontend-specific roles first, then the ones at the right level, then
   // India-based over remote, then freshest.
+  // All of it after what was actually typed.
   matched.sort((a, b) => {
+    const asked = Number(matchesQuery(b.title, query)) - Number(matchesQuery(a.title, query));
+    if (asked !== 0) return asked;
     const rank = roleRank(b.title) - roleRank(a.title);
     if (rank !== 0) return rank;
     const level = levelMismatch(a.title, years) - levelMismatch(b.title, years);

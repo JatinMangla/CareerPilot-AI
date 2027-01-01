@@ -5,7 +5,7 @@ standing rules; this file says **where the project is now, how the non-obvious s
 and what is still open**. Update the "Open items" and "Change log" sections whenever you finish
 a piece of work, so this stays true.
 
-_Last updated: 2026-12-05_
+_Last updated: 2027-01-01_
 
 ---
 
@@ -279,6 +279,26 @@ was not obvious.
 
 ## Open items
 
+From the 2027-01-01 review, not done yet, most useful first:
+
+- **After deploying it:** rescan the inbox once, to recover recruiter mail hidden as bank mail.
+- **The company boards barely serve the target search.** India at 4 years returned 69 jobs, 3 with a
+  frontend title. Eight dead boards were removed; add India-hiring frontend employers and a
+  source such as the Himalayas API (`/jobs/api/search?country=IN`, free, attribution required).
+- **Features with the best case:** referral finder from the user's LinkedIn connections export, a
+  daily search that emails only new jobs, adding a job by link or pasted text.
+- **Saving a tailored resume still replaces the master.** The original is now kept in the history,
+  but tailored copies should be stored per job.
+- **Sync size:** every changed key goes in one request, and Vercel refuses bodies over 4.5MB. Batch
+  by size before the lists reach it. Each push also hashes a changed list twice (about 100ms).
+- **Follow-ups** go out as new emails rather than in the thread, and a reply does not clear the
+  reminder. "Reply with AI" ignores Reply-To.
+- **No diff view** between the old and new resume. DOCX upload drops bullet markers.
+- **Not exercised:** the new sync, inbox and AI timeout code against real Redis, Gmail and Gemini
+  (unit tests only), and the Playwright agent's new matching on a real form.
+- **Node here is now v26, not v20,** so the reason for holding `unpdf` at 1.8.1 may be gone. Test a
+  PDF upload before moving it.
+
 - **The 2026-12-05 chains are not yet trialled against the live API.** The auto-mode permission
   check blocked `node scripts/gemini-models.mjs --probe` (it reads `.env.local` and calls out),
   so the new ordering is from Google's own model and deprecation pages, not from three real
@@ -318,6 +338,28 @@ Standing notes for future work, not defects:
 ---
 
 ## Change log
+
+### 2027-01-01: third full review
+
+Nine parallel audits (every file, measured speed, a browser walkthrough, market research), then
+fixes on branch `fix/audit-2027-01`.
+
+- **Reached employers wrongly:** PDFs garbled every character outside Windows-1252 ("₹12 LPA"
+  printed as "¹12 LPA"); `lib/pdfText.ts` now replaces them. The Playwright agent ticked No for any
+  answer that was not plainly yes, and matched answers on shared substrings; it now acts only on a
+  plain yes or no and requires every subject word to match.
+- **Lost or hidden:** fintech recruiters' mail was filed as bank mail (a rescan now recovers it);
+  mail the AI skipped was never sorted again; an item deleted while its upload was in flight came
+  back; a full device still said "Synced"; searches, tailoring runs, rewrites and editor text were
+  lost if the page was left.
+- **"Open in tabs" reported every tab as blocked.** `window.open` returns null with `noopener`, so
+  nothing was ever marked opened. Do not put that feature string back; `openTabs` cuts the opener.
+- **Numbers:** `withOutcome` keeps the furthest stage and the first reply, so a rejection after an
+  interview no longer erases the interview. Older records keep their latest stage only.
+- **Speed:** a device that has synced before renders at once and syncs behind it; the Apply board
+  listens for changes instead of parsing every list every 2s; job results show before the AI runs.
+- **AI:** the fallback chain has a 270s budget, under the route's 300s; deep JSON calls get 150s.
+- **Security:** `/login?next=` accepted `/<tab>/evil.com`. Redis calls time out after 8s.
 
 ### 2026-12-05: Next.js 16.4.6
 

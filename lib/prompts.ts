@@ -655,7 +655,7 @@ Give me:
     build: ({ profileData, repos, resume, profile }) => ({
       system: `${systemBase(profile)}
 
-You are auditing a frontend developer's public GitHub the way a recruiter or hiring manager actually does: they open it BEFORE reading the resume, spend well under a minute, and decide whether this person ships real work. An optimised profile is worth roughly a 40% lift in callbacks.
+You are auditing a frontend developer's public GitHub the way a recruiter or hiring manager actually does: they open it BEFORE reading the resume, spend well under a minute, and decide whether this person ships real work. 
 
 What matters, in order: pinned repos that are obviously relevant and obviously working; READMEs with a live demo link and a screenshot; recent, honest commit activity; clean project naming. What doesn't: tutorial clones with no README, "my-first-app" naming, hundreds of stale forks, contribution-graph theatre.
 
@@ -680,7 +680,8 @@ ${JSON.stringify(profile)}
 
 Return:
 - "verdict": one honest sentence on the impression this profile gives a recruiter in under a minute.
-- "score": 0-100. Be strict — a profile with no pinned repos, no READMEs and no live demos should score under 40.
+- "score": 0-100. Be strict — no READMEs and no live demos should score under 40.
+Judge only what is above. "hasReadme" and "readmeStart" are given for the repos that were checked; for the others, and for which repos are pinned, you do not know, so do not say they are missing.
 - "quickWins": 3-5 changes I could make TODAY, each with the specific repo name and the exact thing to do.
 - "repoAdvice": for my most relevant repos, what to fix. Each: repo (exact name), issue, fix.
 - "profileReadme": a complete GitHub profile README (markdown) I can paste into a repo named after my username — real content from my actual experience, no placeholders.

@@ -15,6 +15,9 @@ export const maxDuration = 30;
 
 const GH = "https://api.github.com";
 const GH_TIMEOUT_MS = 12_000;
+/** Each is a request against the 60 an hour, and prompt tokens. */
+const README_LIMIT = 6;
+const README_CHARS = 600;
 
 function usernameFrom(input: string): string {
   const raw = (input || "").trim();
@@ -43,11 +46,16 @@ export async function POST(req: Request) {
   };
 
   try {
-    const profileRes = await fetch(`${GH}/users/${username}`, {
-      headers,
-      cache: "no-store",
-      signal: AbortSignal.timeout(GH_TIMEOUT_MS),
-    });
+    const get = (path: string, accept?: string) =>
+      fetch(`${GH}${path}`, {
+        headers: accept ? { ...headers, Accept: accept } : headers,
+        cache: "no-store",
+        signal: AbortSignal.timeout(GH_TIMEOUT_MS),
+      });
+    const [profileRes, reposRes] = await Promise.all([
+      get(`/users/${username}`),
+      get(`/users/${username}/repos?sort=updated&per_page=30&type=owner`),
+    ]);
 
     if (profileRes.status === 404) {
       return Response.json({ error: `No public GitHub user "${username}".` }, { status: 404 });
@@ -66,13 +74,37 @@ export async function POST(req: Request) {
       );
     }
 
-    const p = await profileRes.json();
+    // Not an empty list: that was audited as a profile with no work on it.
+    if (!reposRes.ok) {
+      return Response.json(
+        { error: "GitHub did not return the repositories. Try again in a little while." },
+        { status: 502 }
+      );
+    }
 
-    const reposRes = await fetch(
-      `${GH}/users/${username}/repos?sort=updated&per_page=30&type=owner`,
-      { headers, cache: "no-store", signal: AbortSignal.timeout(GH_TIMEOUT_MS) }
+    const p = await profileRes.json();
+    const rawRepos: any[] = await reposRes.json();
+
+    /*
+     * The audit judges READMEs, and used to do it without ever having seen one.
+     * The repos a visitor is likeliest to open: most starred, then most recent.
+     * null means it could not be read, which is not the same as not having one.
+     */
+    const looked = rawRepos
+      .filter((r) => !r.fork)
+      .sort((a, b) => b.stargazers_count - a.stargazers_count)
+      .slice(0, README_LIMIT);
+    const readmes = new Map<string, string | null>();
+    await Promise.all(
+      looked.map(async (r) => {
+        try {
+          const res = await get(`/repos/${username}/${encodeURIComponent(r.name)}/readme`, "application/vnd.github.raw+json");
+          readmes.set(r.name, res.ok ? (await res.text()).slice(0, README_CHARS) : res.status === 404 ? "" : null);
+        } catch {
+          readmes.set(r.name, null);
+        }
+      })
     );
-    const rawRepos: any[] = reposRes.ok ? await reposRes.json() : [];
 
     const repos = rawRepos
       .filter((r) => !r.fork)
@@ -85,6 +117,10 @@ export async function POST(req: Request) {
         homepage: r.homepage || "",
         hasDescription: !!r.description,
         hasHomepage: !!r.homepage,
+        // Absent when it was not looked at, so the audit does not guess.
+        ...(typeof readmes.get(r.name) === "string"
+          ? { hasReadme: !!readmes.get(r.name), readmeStart: readmes.get(r.name) }
+          : {}),
         updatedAt: r.updated_at,
         url: r.html_url,
         size: r.size,

@@ -26,6 +26,13 @@ export function kvConfigured(): boolean {
   return creds() !== null;
 }
 
+/**
+ * Everything here "fails open", but only on an error. A Redis that accepts the
+ * connection and never answers held each route until the function limit, because
+ * requireSession() reads Redis first.
+ */
+const TIMEOUT_MS = 8_000;
+
 async function command(cmd: (string | number)[]): Promise<any> {
   const c = creds();
   if (!c) throw new Error("KV not configured");
@@ -37,6 +44,7 @@ async function command(cmd: (string | number)[]): Promise<any> {
     },
     body: JSON.stringify(cmd),
     cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`KV error ${res.status}: ${(await res.text()).slice(0, 200)}`);
@@ -57,6 +65,7 @@ async function pipeline(cmds: (string | number)[][]): Promise<any[]> {
     },
     body: JSON.stringify(cmds),
     cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`KV error ${res.status}: ${(await res.text()).slice(0, 200)}`);

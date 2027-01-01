@@ -11,8 +11,10 @@ import { safeHref } from "@/lib/safeUrl";
 import { fingerprint, isBlockedListing } from "@/lib/jobFilters";
 import { Pager, usePaged } from "@/components/Pager";
 import { OUTCOME_STAGES, type AutoTailorPlan, type Job, type OutcomeStage, type QueuedApplication } from "@/lib/types";
-import { appliedJobs, applicationStamp } from "@/lib/outcomes";
-import { describeClaims, newClaims } from "@/lib/claimCheck";
+import { appliedJobs, applicationStamp, withOutcome } from "@/lib/outcomes";
+import { confirmMarkers, describeClaims, newClaims } from "@/lib/claimCheck";
+import { offerUndo } from "@/lib/undo";
+import CopyButton from "@/components/CopyButton";
 import { useCancellable } from "@/lib/useCancellable";
 import RunProgress from "@/components/RunProgress";
 import ConfirmSubmitted from "@/components/apply/ConfirmSubmitted";
@@ -31,9 +33,18 @@ export default function AutoPilot() {
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
 
+  /** The job "Prepare application" was pressed on in Job Matches. */
+  const [wanted, setWanted] = useState("");
+
   useEffect(() => {
-    setJobs(store.getJobs());
+    const saved = store.getJobs();
+    setJobs(saved);
     setQueue(store.getQueue());
+    const id = new URLSearchParams(window.location.search).get("job");
+    if (id && saved.some((j) => j.id === id)) {
+      setWanted(id);
+      setSelected({ [id]: true });
+    }
   }, []);
 
   function saveQueue(q: QueuedApplication[]) {
@@ -54,9 +65,7 @@ export default function AutoPilot() {
   async function prepareSelected() {
     const resume = store.getResume();
     if (!resume?.text) return setError("Add your resume first on the My Resume page.");
-    const picked = jobs.filter(
-      (j) => selected[j.id] && !queue.some((q) => q.jobId === j.id)
-    );
+    const picked = jobs.filter((j) => selected[j.id] && !isQueued(j.id));
     if (!picked.length) return setError("Select at least one job that isn't queued yet.");
 
     // AI-researched leads are plausible-looking guesses — the company, the role
@@ -89,7 +98,31 @@ export default function AutoPilot() {
 
     setError("");
     setBusy(true);
-    const added: QueuedApplication[] = [];
+    // Saved as each job finishes. They were all written at the end, so closing the
+    // tab on the last of 25 threw away 24 finished ones.
+    const addToQueue = (item: QueuedApplication) =>
+      updateQueue((q) => [...q.filter((x) => x.jobId !== item.jobId), item]);
+    const baseOf = (job: Job) => {
+      const ats = detectAts(job.url);
+      return {
+        jobId: job.id,
+        title: job.title,
+        company: job.company,
+        url: job.url,
+        atsKind: ats.kind,
+        atsLabel: ats.label,
+        autoSubmit: ats.autoSubmit,
+        approvedClaimIds: [],
+        at: Date.now(),
+        // Recorded now: by the time it is sent the job may have left the list,
+        // and the channel and score with it.
+        source: job.source,
+        matchScore: job.matchScore,
+      };
+    };
+    // Once every model is rate-limited the remaining jobs would each walk the
+    // whole chain to hear the same answer.
+    let outOfQuota: Error | null = null;
     try {
       // Ten independent deep-tier passes ran back to back here, so the wait was
       // the sum of all ten. Overlap them; the per-job failure handling below is
@@ -99,19 +132,37 @@ export default function AutoPilot() {
       const outcomes = await mapPool(
         targets,
         AI_CONCURRENCY,
-        (job, _i, sig) =>
-          jsonTask<AutoTailorPlan>(
-            "auto_tailor",
-            { resume: resume.text, job, profile },
-            { signal: sig }
-          ),
+        async (job, _i, sig) => {
+          if (outOfQuota) throw outOfQuota;
+          let plan: AutoTailorPlan;
+          try {
+            plan = await jsonTask<AutoTailorPlan>(
+              "auto_tailor",
+              { resume: resume.text, job, profile },
+              { signal: sig }
+            );
+          } catch (err: any) {
+            if (/rate-limited|quota/i.test(err?.message || "")) outOfQuota = err;
+            throw err;
+          }
+          const needsApproval = (plan.newClaims?.length || 0) > 0;
+          addToQueue({
+            ...baseOf(job),
+            status: needsApproval ? "needs_approval" : "approved",
+            plan,
+            finalResume: plan.tailoredResume,
+            claimNote: describeClaims(newClaims(resume.text, plan.tailoredResume)),
+          });
+          return true;
+        },
         (done, total) => setProgress(`Tailoring… ${done}/${total} done`),
         signal
       );
 
       let quotaError = "";
       let stopped = 0;
-      for (const { item: job, value: plan, error, skipped } of outcomes) {
+      for (const { item: job, value: done, error, skipped } of outcomes) {
+        if (done) continue;
         // Cancelled before it ran: it stays selectable rather than becoming a
         // "failed" card.
         if (skipped) {
@@ -120,47 +171,18 @@ export default function AutoPilot() {
         }
         // Out of free quota is not this job's fault either: leave it selectable
         // for the next run instead of parking it behind a dead card.
-        if (!plan && /rate-limited|quota/i.test(error?.message || "")) {
+        if (/rate-limited|quota/i.test(error?.message || "")) {
           quotaError = error!.message;
           continue;
         }
-        const ats = detectAts(job.url);
-        const base = {
-          jobId: job.id,
-          title: job.title,
-          company: job.company,
-          url: job.url,
-          atsKind: ats.kind,
-          atsLabel: ats.label,
-          autoSubmit: ats.autoSubmit,
-          approvedClaimIds: [],
-          at: Date.now(),
-          // Recorded now: by the time it is sent the job may have left the list,
-          // and the channel and score with it.
-          source: job.source,
-          matchScore: job.matchScore,
-        };
-
-        if (plan) {
-          const needsApproval = (plan.newClaims?.length || 0) > 0;
-          added.push({
-            ...base,
-            status: needsApproval ? "needs_approval" : "approved",
-            plan,
-            finalResume: plan.tailoredResume,
-            claimNote: describeClaims(newClaims(resume.text, plan.tailoredResume)),
-          });
-        } else {
-          added.push({
-            ...base,
-            status: "failed",
-            plan: null,
-            finalResume: "",
-            error: error?.message || "Tailoring failed",
-          });
-        }
+        addToQueue({
+          ...baseOf(job),
+          status: "failed",
+          plan: null,
+          finalResume: "",
+          error: error?.message || "Tailoring failed",
+        });
       }
-      updateQueue((q) => [...q, ...added]);
       if (quotaError) setError(quotaError);
       else if (stopped) setError(`Stopped — ${stopped} job${stopped === 1 ? "" : "s"} not tailored; they are still selectable.`);
     } finally {
@@ -194,10 +216,19 @@ export default function AutoPilot() {
           { signal }
         );
       }
+      // Checked again after the merge, against everything you have vouched for.
+      // The note was from before it, so anything extra the merge wrote went out
+      // unflagged.
+      const vouched = [
+        store.getResume()?.text || "",
+        ...approvedClaims.map((c) => c.after),
+        answers,
+      ].join("\n");
       updateQueue((all) => all.map((q) =>
         q.jobId === item.jobId
           ? {
               ...q,
+              claimNote: describeClaims(newClaims(vouched, finalResume)),
               status: "approved" as const,
               approvedClaimIds: approvedIds,
               finalResume: finalResume.trim(),
@@ -212,7 +243,26 @@ export default function AutoPilot() {
     }
   }
 
+  function hideJob(job: Job) {
+    setJobs(store.dismissJob(job));
+    offerUndo(`Hidden: ${job.title}`, () => setJobs(store.undoDismiss(job, job)));
+  }
+
+  /** A failed attempt is not a prepared application: the job can be picked again. */
+  function isQueued(jobId: string) {
+    return queue.some((q) => q.jobId === jobId && q.status !== "failed");
+  }
+
   function removeItem(jobId: string, alsoHideJob: boolean) {
+    const item = queue.find((q) => q.jobId === jobId);
+    const listed = jobs.find((j) => j.id === jobId);
+    // This is the only record that it was sent. Without it the job is offered
+    // again and the reply rate is wrong.
+    if (
+      item?.status === "submitted" &&
+      !window.confirm(`You submitted this application to ${item.company}. Delete the record of it?`)
+    )
+      return;
     // Removing a queued application used to leave the job sitting in the match
     // list, so the very next visit offered it again — which is what made it
     // look like removals did nothing.
@@ -223,6 +273,12 @@ export default function AutoPilot() {
       if (target) setJobs(store.dismissJob(target));
     }
     updateQueue((all) => all.filter((q) => q.jobId !== jobId));
+    if (item) {
+      offerUndo(`Removed: ${item.title}`, () => {
+        if (alsoHideJob) setJobs(store.undoDismiss(listed || item, listed));
+        updateQueue((all) => [...all.filter((q) => q.jobId !== jobId), item]);
+      });
+    }
   }
 
   function markSubmitted(jobId: string) {
@@ -275,7 +331,7 @@ export default function AutoPilot() {
 
   function setOutcome(jobId: string, outcome: OutcomeStage) {
     updateQueue((all) =>
-      all.map((q) => (q.jobId === jobId ? { ...q, outcome, outcomeAt: Date.now() } : q))
+      all.map((q) => (q.jobId === jobId ? withOutcome(q, outcome) : q))
     );
   }
 
@@ -392,15 +448,18 @@ export default function AutoPilot() {
 
   // Applied through Apply Kits counts too, by company and title rather than id: it
   // kept offering jobs already sent, which is how the same application goes twice.
-  const applied = appliedJobs();
-  const unqueued = jobs
-    .filter(
-      (j) =>
-        !queue.some((q) => q.jobId === j.id) &&
-        !isBlockedListing(j.url, j.company) &&
-        !applied.has(fingerprint(j))
-    )
-    .sort((a, b) => b.matchScore - a.matchScore);
+  // Memoised: this parsed both stored lists again on every tick of a checkbox.
+  const unqueued = useMemo(() => {
+    const applied = appliedJobs();
+    const queued = new Set(queue.filter((q) => q.status !== "failed").map((q) => q.jobId));
+    return jobs
+      .filter(
+        (j) => !queued.has(j.id) && !isBlockedListing(j.url, j.company) && !applied.has(fingerprint(j))
+      )
+      .sort(
+        (a, b) => Number(b.id === wanted) - Number(a.id === wanted) || b.matchScore - a.matchScore
+      );
+  }, [jobs, queue, wanted]);
   // Rendering is paged; selection and "queue top N" still span the whole list.
   const unqueuedPage = usePaged(unqueued, PAGE_SIZE, null);
   const queueList = useMemo(() => queue.slice().reverse(), [queue]);
@@ -474,7 +533,7 @@ export default function AutoPilot() {
             n: "4",
             who: "You",
             t: "Submit",
-            d: "Each application opens in its own tab, filled and ready. You read it and press Submit.",
+            d: "Each form opens in its own tab. Attach the tailored PDF, paste the prepared answers, and press Submit.",
           },
         ].map((s) => (
           <div key={s.n} className="card p-4">
@@ -507,14 +566,14 @@ export default function AutoPilot() {
       </div>
 
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
         </div>
       )}
       <RunProgress text={progress} onStop={busy ? run.cancel : undefined} />
 
       {/* Queue jobs */}
-      <div className="card-pad space-y-3">
+      <div id="pick" className="card-pad space-y-3 scroll-mt-20">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h2 className="h2">
@@ -572,13 +631,14 @@ export default function AutoPilot() {
               >
                 <input
                   type="checkbox"
-                  className="accent-[#17c996] w-4 h-4"
+                  className="accent-[#17c996] w-5 h-5 shrink-0"
                   checked={!!selected[job.id]}
                   onChange={(e) => setSelected({ ...selected, [job.id]: e.target.checked })}
                 />
+                <span className="min-w-0 flex-1 flex items-center gap-x-3 gap-y-1 flex-wrap">
                 <span className="text-sm text-ink-100">{job.title}</span>
                 <span className="text-xs text-ink-400">@ {job.company}</span>
-                <span className="ml-auto flex items-center gap-2">
+                <span className="sm:ml-auto flex items-center gap-2">
                   {!isVerifiedSource(job.source) ? (
                     <span className="badge-red" title="AI-researched lead — the URL may not exist, so Auto-Pilot won't prepare it">
                       ⚠ unverified
@@ -594,18 +654,19 @@ export default function AutoPilot() {
                     </span>
                   )}
                   <span className="badge-blue">{job.aiScored === false ? `~${job.matchScore}` : `${job.matchScore}%`}</span>
-                  <button
-                    className="text-[11px] text-coral-400 hover:underline"
-                    title="Hide this job for good"
-                    aria-label={`Hide ${job.title} at ${job.company} for good`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setJobs(store.dismissJob(job));
-                    }}
-                  >
-                    ✕
-                  </button>
                 </span>
+                </span>
+                <button
+                  className="grid place-items-center w-8 h-8 -mr-1.5 shrink-0 rounded-lg text-xs text-coral-400 hover:bg-ink-700"
+                  title="Not interested: hide this job"
+                  aria-label={`Hide ${job.title} at ${job.company}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    hideJob(job);
+                  }}
+                >
+                  ✕
+                </button>
               </label>
             );
           })
@@ -629,7 +690,7 @@ export default function AutoPilot() {
 
       {/* Queue */}
       {queue.length > 0 && (
-        <div className="space-y-4">
+        <div id="prepared" className="space-y-4 scroll-mt-20">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
               <h2 className="h2">Prepared applications</h2>
@@ -731,6 +792,27 @@ function QueueCard({
   const [open, setOpen] = useState(item.status === "needs_approval");
   const [approved, setApproved] = useState<Record<string, boolean>>({});
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [pdfError, setPdfError] = useState("");
+
+  /** The file this form asks for. It was only obtainable inside the agent's export. */
+  async function downloadResume() {
+    const markers = confirmMarkers(item.finalResume);
+    if (
+      markers &&
+      !window.confirm(`This resume still has ${markers} unverified [confirm] note${markers === 1 ? "" : "s"}. Download anyway?`)
+    )
+      return;
+    setPdfError("");
+    try {
+      const { buildResumePdf, downloadBlob } = await import("@/lib/pdf/resumeDoc");
+      const name = store.getProfile().name;
+      const tpl = window.localStorage.getItem("cp_pdf_template") === "modern" ? "modern" : "classic";
+      const file = `${name} Resume ${item.company}`.replace(/[^A-Za-z0-9]+/g, "_");
+      downloadBlob(await buildResumePdf(item.finalResume, name, tpl), `${file}.pdf`);
+    } catch (err: any) {
+      setPdfError(`The PDF could not be made: ${err.message}`);
+    }
+  }
 
   // Both Apply tabs render the same wording from lib/applyStatus.ts, so a job
   // cannot read as "exported" here and "prepared" there for the same state.
@@ -770,7 +852,24 @@ function QueueCard({
         </p>
       )}
 
-      <div className="flex gap-3 mt-3 flex-wrap">
+      {/* What the employer's form asks for, one click each. */}
+      {item.plan && item.status !== "needs_approval" && item.status !== "submitted" && (
+        <div className="flex gap-2 mt-3 flex-wrap">
+          <button className="btn-secondary text-xs px-3 py-1.5" onClick={downloadResume}>
+            ⬇ Resume PDF
+          </button>
+          {item.plan.coverLetter && (
+            <CopyButton
+              text={item.plan.coverLetter}
+              label="Copy cover letter"
+              className="btn-secondary text-xs px-3 py-1.5"
+            />
+          )}
+        </div>
+      )}
+      {pdfError && <p role="alert" className="text-xs text-coral-400 mt-2">{pdfError}</p>}
+
+      <div className="flex gap-x-4 gap-y-1 mt-2 flex-wrap items-center [&>a]:py-1.5 [&>button]:py-1.5">
         <button className="text-xs text-neon-400 hover:underline" onClick={() => setOpen(!open)}>
           {open ? "Hide details ▲" : "Review details ▼"}
         </button>
@@ -931,11 +1030,25 @@ function QueueCard({
                       {qa.confidence === "high" ? "ready to use" : "check this one"}
                     </span>
                   </div>
-                  <p className="text-xs text-ink-300 mt-1">{qa.answer}</p>
+                  <div className="flex items-end justify-between gap-2 mt-1">
+                    <p className="text-xs text-ink-300 min-w-0">{qa.answer}</p>
+                    <CopyButton text={qa.answer} className="btn-secondary text-[11px] px-2.5 py-1 shrink-0" />
+                  </div>
                 </div>
               ))}
             </div>
           </div>
+
+          {item.plan.coverLetter && (
+            <details>
+              <summary className="text-xs text-ink-300 cursor-pointer hover:text-ink-100">
+                Read the cover letter
+              </summary>
+              <pre className="prose-out card p-3 mt-2 max-h-72 overflow-auto text-[11px]">
+                {item.plan.coverLetter}
+              </pre>
+            </details>
+          )}
 
           {/* Final resume preview */}
           {item.finalResume && (

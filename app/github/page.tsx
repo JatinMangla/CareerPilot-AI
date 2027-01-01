@@ -43,6 +43,8 @@ export default function GithubPage() {
     const resume = store.getResume();
     if (!resume?.text) return setError("Add your resume first — the audit compares against it.");
     setError("");
+    // Or a failed run leaves the last person's review under this one's numbers.
+    setReview(null);
     setBusy("fetch");
     try {
       const res = await fetch("/api/github", {
@@ -113,7 +115,7 @@ export default function GithubPage() {
       </div>
 
       {error && (
-        <div className="alert-error">
+        <div role="alert" className="alert-error">
           {error}
         </div>
       )}
