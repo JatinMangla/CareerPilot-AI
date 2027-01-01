@@ -6,7 +6,7 @@ import { store } from "@/lib/store";
 import { jsonTask } from "@/lib/aiClient";
 import { mapPool, AI_CONCURRENCY } from "@/lib/pool";
 import { isVerifiedSource } from "@/lib/ats";
-import { fingerprint, isBlockedListing } from "@/lib/jobFilters";
+import { fingerprint, isBlockedListing, spreadCompanies } from "@/lib/jobFilters";
 import { openTabs, blockedHint, TAB_BATCH } from "@/lib/openTabs";
 import { safeHref } from "@/lib/safeUrl";
 import { appliedJobs, applicationStamp, withOutcome } from "@/lib/outcomes";
@@ -308,11 +308,13 @@ export default function ApplyKits() {
   const unprepared = useMemo(() => {
     const applied = appliedJobs();
     const prepared = new Set(apps.map((a) => a.jobId));
-    return jobs
-      .filter(
-        (j) => !prepared.has(j.id) && !isBlockedListing(j.url, j.company) && !applied.has(fingerprint(j))
-      )
-      .sort((a, b) => b.matchScore - a.matchScore);
+    return spreadCompanies(
+      jobs
+        .filter(
+          (j) => !prepared.has(j.id) && !isBlockedListing(j.url, j.company) && !applied.has(fingerprint(j))
+        )
+        .sort((a, b) => b.matchScore - a.matchScore)
+    );
   }, [jobs, apps]);
   const selectedCount = unprepared.filter((j) => selected[j.id]).length;
 

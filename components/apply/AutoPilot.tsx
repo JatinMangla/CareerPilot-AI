@@ -8,7 +8,7 @@ import { mapPool, AI_CONCURRENCY } from "@/lib/pool";
 import { detectAts, isVerifiedSource } from "@/lib/ats";
 import { openTabs, blockedHint, TAB_BATCH } from "@/lib/openTabs";
 import { safeHref } from "@/lib/safeUrl";
-import { fingerprint, isBlockedListing } from "@/lib/jobFilters";
+import { fingerprint, isBlockedListing, spreadCompanies } from "@/lib/jobFilters";
 import { Pager, usePaged } from "@/components/Pager";
 import { OUTCOME_STAGES, type AutoTailorPlan, type Job, type OutcomeStage, type QueuedApplication } from "@/lib/types";
 import { appliedJobs, applicationStamp, withOutcome } from "@/lib/outcomes";
@@ -452,13 +452,15 @@ export default function AutoPilot() {
   const unqueued = useMemo(() => {
     const applied = appliedJobs();
     const queued = new Set(queue.filter((q) => q.status !== "failed").map((q) => q.jobId));
-    return jobs
-      .filter(
-        (j) => !queued.has(j.id) && !isBlockedListing(j.url, j.company) && !applied.has(fingerprint(j))
-      )
-      .sort(
-        (a, b) => Number(b.id === wanted) - Number(a.id === wanted) || b.matchScore - a.matchScore
-      );
+    return spreadCompanies(
+      jobs
+        .filter(
+          (j) => !queued.has(j.id) && !isBlockedListing(j.url, j.company) && !applied.has(fingerprint(j))
+        )
+        .sort(
+          (a, b) => Number(b.id === wanted) - Number(a.id === wanted) || b.matchScore - a.matchScore
+        )
+    );
   }, [jobs, queue, wanted]);
   // Rendering is paged; selection and "queue top N" still span the whole list.
   const unqueuedPage = usePaged(unqueued, PAGE_SIZE, null);
@@ -496,8 +498,6 @@ export default function AutoPilot() {
   function selectTop(n: number) {
     const picks = unqueued
       .filter((j) => isVerifiedSource(j.source))
-      .slice()
-      .sort((a, b) => b.matchScore - a.matchScore)
       .slice(0, n);
     setSelected(Object.fromEntries(picks.map((j) => [j.id, true])));
   }

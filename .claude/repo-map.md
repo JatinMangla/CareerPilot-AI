@@ -75,7 +75,7 @@ cross-device sync.
 |   |-- interview/
 |   |   `-- page.tsx  (454)
 |   |-- jobs/
-|   |   `-- page.tsx  (917)
+|   |   `-- page.tsx  (919)
 |   |-- login/
 |   |   `-- page.tsx  (237)
 |   |-- outreach/
@@ -101,7 +101,7 @@ cross-device sync.
 |   `-- page.tsx  (342)
 |-- components/   # shared client components
 |   |-- apply/
-|   |   |-- ApplyKits.tsx  (752)
+|   |   |-- ApplyKits.tsx  (754)
 |   |   |-- ApplyStatusBoard.tsx  (145)
 |   |   |-- AutoPilot.tsx  (1069)
 |   |   `-- ConfirmSubmitted.tsx  (98)
@@ -131,7 +131,7 @@ cross-device sync.
 |   |-- gemini.ts  (695)
 |   |-- himalayas.ts  (137)
 |   |-- inboxFilters.ts  (73)
-|   |-- jobFilters.ts  (348)
+|   |-- jobFilters.ts  (372)
 |   |-- jobScore.ts  (160)
 |   |-- kv.ts  (280)
 |   |-- mail.ts  (27)
@@ -173,7 +173,7 @@ cross-device sync.
 |   |-- applyStatus.test.mjs  (113)
 |   |-- gemini.test.mjs  (174)
 |   |-- helpers.mjs  (10)
-|   |-- himalayas.test.mjs  (78)
+|   |-- himalayas.test.mjs  (90)
 |   |-- jobFilters.test.mjs  (126)
 |   |-- outcomes.test.mjs  (50)
 |   |-- pdfAndTabs.test.mjs  (39)
@@ -202,7 +202,7 @@ cross-device sync.
 | `/github` | [app/github/page.tsx](../app/github/page.tsx) | 243 |
 | `/inbox` | [app/inbox/page.tsx](../app/inbox/page.tsx) | 589 |
 | `/interview` | [app/interview/page.tsx](../app/interview/page.tsx) | 454 |
-| `/jobs` | [app/jobs/page.tsx](../app/jobs/page.tsx) | 917 |
+| `/jobs` | [app/jobs/page.tsx](../app/jobs/page.tsx) | 919 |
 | `/login` | [app/login/page.tsx](../app/login/page.tsx) | 237 |
 | `/outreach` | [app/outreach/page.tsx](../app/outreach/page.tsx) | 503 |
 | `/practice` | [app/practice/page.tsx](../app/practice/page.tsx) | 299 |
@@ -280,7 +280,7 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [components/SyncProvider.tsx](../components/SyncProvider.tsx) | 165 | SyncBadge, SyncProvider | 1 |
 | [components/UndoToast.tsx](../components/UndoToast.tsx) | 38 | UndoToast | 1 |
 | [components/UsageBanner.tsx](../components/UsageBanner.tsx) | 43 | UsageBanner | 1 |
-| [components/apply/ApplyKits.tsx](../components/apply/ApplyKits.tsx) | 752 | ApplyKits | 1 |
+| [components/apply/ApplyKits.tsx](../components/apply/ApplyKits.tsx) | 754 | ApplyKits | 1 |
 | [components/apply/ApplyStatusBoard.tsx](../components/apply/ApplyStatusBoard.tsx) | 145 | ApplyStatusBoard | 1 |
 | [components/apply/AutoPilot.tsx](../components/apply/AutoPilot.tsx) | 1069 | AutoPilot | 1 |
 | [components/apply/ConfirmSubmitted.tsx](../components/apply/ConfirmSubmitted.tsx) | 98 | ConfirmSubmitted, PendingConfirm | 2 |
@@ -296,7 +296,7 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [lib/gemini.ts](../lib/gemini.ts) | 695 | Generated, STREAM_ERROR, STREAM_META, Tier, geminiJson, geminiStream, geminiText, pacificDay, +2 | 1 |
 | [lib/himalayas.ts](../lib/himalayas.ts) | 137 | HimalayasListing, coversLocation, requestCount, searchHimalayas, toListing | 1 |
 | [lib/inboxFilters.ts](../lib/inboxFilters.ts) | 73 | LOCAL_SUMMARY, isTransactional, needsSorting, trimForStorage | 1 |
-| [lib/jobFilters.ts](../lib/jobFilters.ts) | 348 | BLOCKED_JOB_HOSTS, INDIA_RE, MAX_SAVED_JOBS, countryCode, dedupeJobs, fingerprint, isBlockedListing, isExpired, +5 | 11 |
+| [lib/jobFilters.ts](../lib/jobFilters.ts) | 372 | BLOCKED_JOB_HOSTS, INDIA_RE, MAX_SAVED_JOBS, PER_COMPANY, countryCode, dedupeJobs, fingerprint, isBlockedListing, +7 | 11 |
 | [lib/jobScore.ts](../lib/jobScore.ts) | 160 | QuickScore, quickScore, requiredYears | 1 |
 | [lib/kv.ts](../lib/kv.ts) | 280 | casWrite, clearAll, deleteField, deleteKey, expire, getMany, getString, hgetallRaw, +10 | 7 |
 | [lib/mail.ts](../lib/mail.ts) | 27 | sendOwnerMail | 2 |
@@ -326,7 +326,7 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [tests/applyStatus.test.mjs](../tests/applyStatus.test.mjs) | 113 | — | 0 |
 | [tests/gemini.test.mjs](../tests/gemini.test.mjs) | 174 | — | 0 |
 | [tests/helpers.mjs](../tests/helpers.mjs) | 10 | lib | 10 |
-| [tests/himalayas.test.mjs](../tests/himalayas.test.mjs) | 78 | — | 0 |
+| [tests/himalayas.test.mjs](../tests/himalayas.test.mjs) | 90 | — | 0 |
 | [tests/jobFilters.test.mjs](../tests/jobFilters.test.mjs) | 126 | — | 0 |
 | [tests/outcomes.test.mjs](../tests/outcomes.test.mjs) | 50 | — | 0 |
 | [tests/pdfAndTabs.test.mjs](../tests/pdfAndTabs.test.mjs) | 39 | — | 0 |

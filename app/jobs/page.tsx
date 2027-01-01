@@ -8,7 +8,7 @@ import { jsonTask } from "@/lib/aiClient";
 import { mapPool, AI_CONCURRENCY } from "@/lib/pool";
 import { quota } from "@/lib/quota";
 import { isVerifiedSource } from "@/lib/ats";
-import { fingerprint, isBlockedListing } from "@/lib/jobFilters";
+import { fingerprint, isBlockedListing, spreadCompanies } from "@/lib/jobFilters";
 import { appliedJobs } from "@/lib/outcomes";
 import { safeHref } from "@/lib/safeUrl";
 import { useCancellable } from "@/lib/useCancellable";
@@ -233,7 +233,7 @@ export default function JobsPage() {
 
   const visible = useMemo(() => {
     const words = filterText.toLowerCase().split(/\s+/).filter(Boolean);
-    return jobs
+    const sorted = jobs
       .filter((j) => BUCKETS[focus](j.source))
       .filter((j) => !isBlockedListing(j.url, j.company))
       .filter((j) => !hideApplied || !applied.has(fingerprint(j)))
@@ -250,6 +250,8 @@ export default function JobsPage() {
             Number(b.aiScored !== false) - Number(a.aiScored !== false) ||
             b.matchScore - a.matchScore
       );
+    // "Newest" stays strictly by date: that is what was asked for.
+    return sort === "newest" ? sorted : spreadCompanies(sorted);
   }, [jobs, focus, filterText, sort, hideApplied, applied]);
 
   const { page, pageCount, pageItems, setPage } = usePaged(
@@ -341,9 +343,9 @@ export default function JobsPage() {
         ...store.getJobs().filter((j) => j.aiScored !== false).map((j) => fingerprint(j)),
         ...Array.from(appliedJobs()),
       ]);
-      const top = quick
-        .filter((j) => !done.has(fingerprint(j)) && !store.isDismissed(j))
-        .slice(0, AUTO_ANALYZE);
+      const top = spreadCompanies(
+        quick.filter((j) => !done.has(fingerprint(j)) && !store.isDismissed(j))
+      ).slice(0, AUTO_ANALYZE);
 
       // Saved and shown before the AI starts. The list stayed empty until the last
       // batch finished, and closing the tab before then lost the whole search.

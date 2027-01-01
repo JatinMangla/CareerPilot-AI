@@ -286,7 +286,7 @@ was not obvious.
 From the 2027-01-01 review, not done yet, most useful first:
 
 - **Rescan the inbox once** (deployed 2027-01-01), to recover recruiter mail hidden as bank mail.
-- **Consultancies crowd the Himalayas results** (one posted 13 of 75). Consider a cap per company.
+
 - **Features with the best case:** referral finder from the user's LinkedIn connections export, a
   daily search that emails only new jobs, adding a job by link or pasted text.
 - **Saving a tailored resume still replaces the master.** The original is now kept in the history,
@@ -350,6 +350,8 @@ Standing notes for future work, not defects:
   had under ten frontend roles between them, so more boards are not the answer. SmartRecruiters had
   none and was not added. Workable throttled the probe, so it is unknown.
 - Jobs already dismissed or applied to are left out on the server, before the limit.
+- **At most three jobs per employer near the top** (`spreadCompanies`): search results, the match
+  list, the AI's batch and both Apply pickers. The rest move to the end; "Newest" is not affected.
 
 ### 2027-01-01: third full review
 
