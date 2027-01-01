@@ -70,6 +70,7 @@ const VERIFIED_SOURCES = new Set([
   "yc-boards",
   "jsearch",
   "adzuna",
+  "himalayas",
 ]);
 
 export function isVerifiedSource(source: string | undefined): boolean {
@@ -115,6 +116,15 @@ export function detectAts(rawUrl: string): AtsInfo {
       note: "Portal terms forbid automation (account-ban risk). Use the prepared kit and apply by hand — it takes ~60 seconds.",
     };
   }
+
+  if (onDomain(host, "himalayas.app"))
+    return {
+      kind: "portal",
+      label: "Himalayas",
+      autoSubmit: false,
+      autoFill: false,
+      note: "Opens the listing on Himalayas, where Apply takes you to the employer. Attach the resume and paste the answers there yourself.",
+    };
 
   // gh_jid: a Greenhouse form embedded in the company's own careers page.
   if (onDomain(host, "greenhouse.io") || onDomain(host, "grnh.se") || /[?&]gh_jid=/.test(url))

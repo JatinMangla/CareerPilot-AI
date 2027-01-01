@@ -36,6 +36,8 @@ const MODULES = [
   "lib/openTabs.ts",
   "lib/store.ts",
   "lib/outcomes.ts",
+  "lib/himalayas.ts",
+  "lib/ats.ts",
 ];
 
 export function runTests() {

@@ -1,9 +1,10 @@
 import { searchCompanyBoards } from "@/lib/companyBoards";
+import { coversLocation, requestCount, searchHimalayas } from "@/lib/himalayas";
 import {
   countryCode,
-  dedupeJobs,
   isBlockedListing,
   matchesLocation,
+  shareOut,
 } from "@/lib/jobFilters";
 import { requireSession } from "@/lib/session";
 
@@ -19,10 +20,11 @@ export const maxDuration = 60;
  * source the requested focus allows, in parallel, pages the aggregators, and
  * merges the lot:
  *
+ *   focus "best"    — the boards plus Himalayas: everything that is not metered
  *   focus "boards"  — company ATS boards only (Greenhouse/Lever/Ashby)
  *   focus "yc"      — the Y Combinator-backed subset of those boards
- *   focus "portals" — aggregators only (Google for Jobs via JSearch, Adzuna)
- *   focus "all"     — everything, boards first
+ *   focus "portals" — Himalayas, Google for Jobs (via JSearch) and Adzuna
+ *   focus "all"     — everything
  *
  * Board listings are ordered ahead of aggregator listings before dedupe, so
  * when the same role arrives from both, the copy that survives is the one that
@@ -45,6 +47,7 @@ interface Listing {
   description: string;
   source: string;
   postedAt?: string;
+  expiresAt?: string;
 }
 
 /** Hard ceiling on what one search may return, whatever the client asks for. */
@@ -252,6 +255,19 @@ async function fromAdzuna(queries: string[], loc: string, warn: (m: string) => v
   return out;
 }
 
+async function fromHimalayas(
+  queries: string[],
+  loc: string,
+  years: number | undefined,
+  warn: (m: string) => void
+): Promise<Listing[]> {
+  if (!coversLocation(loc)) return [];
+  const failures = failureLog("Himalayas", requestCount(queries), warn);
+  const found = await searchHimalayas({ queries, years, onFail: failures.fail });
+  failures.report();
+  return found;
+}
+
 export async function POST(req: Request) {
   const denied = await requireSession();
   if (denied) return denied;
@@ -271,14 +287,21 @@ export async function POST(req: Request) {
     : [];
   const queries = Array.from(new Set([q, ...extra])).slice(0, 4);
 
-  const wantsBoards = focus === "boards" || focus === "yc" || focus === "all";
+  const wantsBoards = focus !== "portals";
+  const wantsHimalayas = focus === "best" || focus === "portals" || focus === "all";
   const wantsAggregators = focus === "portals" || focus === "all";
+
+  // Dismissed or already applied to. They used to take up places in the limit and
+  // were then thrown away by the browser, so the jobs below them never arrived.
+  const exclude = new Set<string>(
+    (Array.isArray(body.exclude) ? body.exclude : []).slice(0, 5000).map((s: unknown) => String(s).slice(0, 300))
+  );
 
   // A set, because every failed query variant reports the same thing.
   const warnings = new Set<string>();
   const warn = (m: string) => void warnings.add(m);
 
-  const [boards, jsearch, adzuna] = await Promise.all([
+  const [boards, himalayas, jsearch, adzuna] = await Promise.all([
     wantsBoards
       ? searchCompanyBoards({
           query: q,
@@ -287,11 +310,12 @@ export async function POST(req: Request) {
           deadline: started + BOARD_DEADLINE_MS,
           location: loc,
           ycOnly: focus === "yc",
-          // On "all", boards would otherwise fill the entire result budget
-          // before a single portal listing was considered — they are merged
-          // first, and there are usually more than `limit` of them.
-          limit: focus === "all" ? Math.ceil(limit * 0.6) : limit,
+          limit,
+          exclude,
         }).catch(() => [])
+      : Promise.resolve([]),
+    wantsHimalayas
+      ? fromHimalayas(queries, loc, Number.isFinite(years) ? years : undefined, warn).catch(() => [])
       : Promise.resolve([]),
     wantsAggregators ? fromJSearch(queries, loc, warn).catch(() => []) : Promise.resolve([]),
     wantsAggregators ? fromAdzuna(queries, loc, warn).catch(() => []) : Promise.resolve([]),
@@ -316,13 +340,18 @@ export async function POST(req: Request) {
     postedAt: j.postedAt,
   }));
 
-  // Boards first: dedupe keeps the first copy, and a direct ATS link beats an
+  // Boards first: the first copy of a job is kept, and a direct ATS link beats an
   // aggregator's redirect to the same role every time.
-  const merged = dedupeJobs([
-    ...clean(boardListings, loc),
-    ...clean(jsearch, loc, true),
-    ...clean(adzuna, loc, true),
-  ]).slice(0, limit);
+  const merged = shareOut(
+    [
+      clean(boardListings, loc),
+      clean(himalayas, loc, true),
+      clean(jsearch, loc, true),
+      clean(adzuna, loc, true),
+    ],
+    limit,
+    exclude
+  );
 
   if (!merged.length) {
     return Response.json({ available: false, listings: [], warnings: Array.from(warnings) });

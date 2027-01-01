@@ -135,7 +135,11 @@ is deployed (commit 96f4404); what it could not test locally is under Open items
 
 ### Job pipeline: `app/api/jobs/route.ts`, `lib/companyBoards.ts`, `lib/jobFilters.ts`, `lib/jobScore.ts`, `app/jobs/page.tsx`
 
-- **Sources:** 121 company boards (Greenhouse, Lever, Ashby) plus JSearch and Adzuna.
+- **Sources:** 126 company boards (Greenhouse, Lever, Ashby), Himalayas, JSearch and Adzuna.
+  - The default filter, "Recommended", is the boards plus Himalayas: neither needs a key or credits.
+  - `lib/himalayas.ts` holds the API's terms: link unchanged, Himalayas named as the source, and
+    jobs dropped once `expiresAt` passes (`store.getJobs` hides them). Keep to them.
+  - `shareOut()` takes one job from each source in turn, so none crowds out the others.
   - Board lists are cached for 30 min through Next's fetch data cache; responses over 2MB are
     not cached, which logs a harmless "Failed to set Next.js data cache" line per large board.
   - Board fetching stops starting new requests at 32s so the search stays inside the 60s
@@ -281,10 +285,8 @@ was not obvious.
 
 From the 2027-01-01 review, not done yet, most useful first:
 
-- **After deploying it:** rescan the inbox once, to recover recruiter mail hidden as bank mail.
-- **The company boards barely serve the target search.** India at 4 years returned 69 jobs, 3 with a
-  frontend title. Eight dead boards were removed; add India-hiring frontend employers and a
-  source such as the Himalayas API (`/jobs/api/search?country=IN`, free, attribution required).
+- **Rescan the inbox once** (deployed 2027-01-01), to recover recruiter mail hidden as bank mail.
+- **Consultancies crowd the Himalayas results** (one posted 13 of 75). Consider a cap per company.
 - **Features with the best case:** referral finder from the user's LinkedIn connections export, a
   daily search that emails only new jobs, adding a job by link or pasted text.
 - **Saving a tailored resume still replaces the master.** The original is now kept in the history,
@@ -338,6 +340,16 @@ Standing notes for future work, not defects:
 ---
 
 ## Change log
+
+### 2027-01-01 (later): frontend jobs in India
+
+- **Himalayas added** as a source, and 13 company boards. Live search, "Frontend Developer" in India
+  at 4 years, limit 150: the boards gave 110 jobs, 9 with a frontend title; "Recommended" gave 150
+  and 83. It took 3 to 11 seconds.
+- **About 300 Indian employers were probed** on Greenhouse, Lever, Ashby and SmartRecruiters. They
+  had under ten frontend roles between them, so more boards are not the answer. SmartRecruiters had
+  none and was not added. Workable throttled the probe, so it is unknown.
+- Jobs already dismissed or applied to are left out on the server, before the limit.
 
 ### 2027-01-01: third full review
 

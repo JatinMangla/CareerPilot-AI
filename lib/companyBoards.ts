@@ -14,7 +14,7 @@
  * ~120 boards / 15k+ live postings, which is what makes a real search possible.
  */
 
-import { dedupeJobs, reachableLocation, INDIA_RE } from "./jobFilters";
+import { dedupeJobs, fingerprint, reachableLocation, INDIA_RE } from "./jobFilters";
 
 export interface CompanyBoard {
   slug: string;
@@ -43,6 +43,21 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   { slug: "navi", name: "Navi", ats: "ashby", india: true },
   { slug: "atlan", name: "Atlan", ats: "ashby", india: true },
   { slug: "spotdraft", name: "SpotDraft", ats: "ashby", india: true },
+  // Added 2027-01-01: each had engineering roles in India that day. Check the
+  // board's own name before adding one: "stage" is KKR, not the Indian app.
+  { slug: "plane", name: "Plane", ats: "ashby", india: true },
+  { slug: "sarvam", name: "Sarvam AI", ats: "ashby", india: true },
+  { slug: "tekion", name: "Tekion", ats: "ashby", india: true },
+  { slug: "highradius", name: "HighRadius", ats: "greenhouse", india: true },
+  { slug: "bitgo", name: "BitGo", ats: "greenhouse", india: true },
+  { slug: "druva", name: "Druva", ats: "greenhouse", india: true },
+  { slug: "zenoti", name: "Zenoti", ats: "greenhouse", india: true },
+  { slug: "sigmoid", name: "Sigmoid", ats: "greenhouse", india: true },
+  { slug: "fivetran", name: "Fivetran", ats: "greenhouse", india: true },
+  { slug: "glance", name: "Glance", ats: "greenhouse", india: true },
+  { slug: "hevodata", name: "Hevo Data", ats: "lever", india: true },
+  { slug: "fampay", name: "Fam", ats: "lever", india: true },
+  { slug: "100ms", name: "100ms", ats: "lever", india: true },
 
   // ---- YC-backed, hire from India or fully remote ----
   { slug: "stripe", name: "Stripe", ats: "greenhouse", yc: true, india: true },
@@ -514,6 +529,8 @@ export async function searchCompanyBoards(opts: {
   years?: number;
   /** Epoch ms after which no new request starts. */
   deadline?: number;
+  /** Fingerprints of jobs already dismissed or applied to, which would only take up room. */
+  exclude?: Set<string>;
 }): Promise<BoardListing[]> {
   const { query, location, ycOnly, limit = 60 } = opts;
   const years = Number.isFinite(opts.years) ? Number(opts.years) : 2;
@@ -534,6 +551,7 @@ export async function searchCompanyBoards(opts: {
   const matched: BoardListing[] = [];
   for (const j of all) {
     if (!j.title || !j.url || !matchesRole(j.title, terms, years)) continue;
+    if (opts.exclude?.has(fingerprint(j))) continue;
     const reachable = reachableLocation(j.locations?.length ? j.locations : [j.location], location || "");
     if (reachable !== null) matched.push({ ...j, location: reachable });
   }
