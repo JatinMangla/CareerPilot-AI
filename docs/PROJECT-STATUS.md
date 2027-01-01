@@ -166,6 +166,18 @@ is deployed (commit 96f4404); what it could not test locally is under Open items
   - A failed search shows an error. AI-invented leads (`find_jobs`) appear only when the user
     clicks for them.
 
+### Daily job alerts: `lib/runDigest.ts`, `lib/digest.ts`, `app/api/cron/daily-jobs`, `app/api/alerts`
+
+- Vercel calls the cron route at 02:30 UTC (8 AM in India, up to an hour late on Hobby; `vercel.json`).
+  `proxy.ts` lets that one path through without a session, and the route checks `CRON_SECRET`.
+- It searches the free sources with the same code as the search page (`lib/jobSearch.ts`), then mails
+  up to 12 jobs posted in the last week with a quick score of 50 or more. No AI, no metered credits.
+- It reads the profile and lists from Redis and **never writes them**: the devices own those. Mailed
+  jobs are remembered in `cp:digest:seen`, only after the mail is accepted; jobs that did not fit
+  come the next day.
+- `cp:digest:run:<day>` keeps it to one mail a day, and is cleared when a run fails.
+- It always searches India, and takes the role from the profile's desired roles.
+
 ### Outcomes loop: `lib/outcomes.ts`
 
 - **What is recorded:** Apply Kits (`cp_apps`) and Auto-Pilot (`cp_queue`) applications are
@@ -287,8 +299,10 @@ From the 2027-01-01 review, not done yet, most useful first:
 
 - **Rescan the inbox once** (deployed 2027-01-01), to recover recruiter mail hidden as bank mail.
 
-- **Features with the best case:** referral finder from the user's LinkedIn connections export, a
-  daily search that emails only new jobs, adding a job by link or pasted text.
+- **Features with the best case:** referral finder from the user's LinkedIn connections export,
+  adding a job by link or pasted text.
+- **Daily alerts need `CRON_SECRET` in Vercel** and a deploy after it is set. Until then only "Send it
+  now" on the Profile page works. Not yet seen running in production.
 - **Saving a tailored resume still replaces the master.** The original is now kept in the history,
   but tailored copies should be stored per job.
 - **Sync size:** every changed key goes in one request, and Vercel refuses bodies over 4.5MB. Batch
@@ -340,6 +354,11 @@ Standing notes for future work, not defects:
 ---
 
 ## Change log
+
+### 2027-01-02: daily job alerts
+
+- A morning email with only new jobs, a switch and a "Send it now" button on the Profile page. See
+  "Daily job alerts" above. Tested end to end against a fake Redis and a mail catcher.
 
 ### 2027-01-01 (later): frontend jobs in India
 

@@ -31,6 +31,8 @@ export interface Profile {
   portfolio?: string;
   noticePeriod?: string;
   expectedCtc?: string;
+  /** false turns the daily job email off. */
+  jobAlerts?: boolean;
 }
 
 export interface ValidationCategory {

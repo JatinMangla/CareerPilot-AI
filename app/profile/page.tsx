@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import JobAlerts from "@/components/JobAlerts";
 import { store } from "@/lib/store";
 import type { Profile } from "@/lib/types";
 
@@ -177,6 +178,8 @@ export default function ProfilePage() {
           </span>
         )}
       </div>
+
+      <JobAlerts />
 
       <div className="card-pad space-y-4">
         <div>

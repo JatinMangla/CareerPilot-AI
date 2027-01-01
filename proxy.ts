@@ -64,6 +64,8 @@ export async function proxy(req: NextRequest) {
   if (
     pathname === "/login" ||
     pathname.startsWith("/api/auth/") ||
+    // Called by Vercel, with no session. The route checks its own secret.
+    pathname === "/api/cron/daily-jobs" ||
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico"
   ) {
