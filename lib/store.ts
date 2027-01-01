@@ -17,7 +17,7 @@ import type {
   ImprovementBrief,
   DismissedJob,
 } from "./types";
-import { fingerprint, pruneJobs, sourceRank } from "./jobFilters";
+import { fingerprint, isExpired, pruneJobs, sourceRank } from "./jobFilters";
 import { stableStringify } from "./stableJson";
 import { diffList, hashList, isCollection, type IncomingEntry, type ListPatch } from "./syncMerge";
 
@@ -605,7 +605,8 @@ export const store = {
   getValidation: () => read<ValidationResult | null>(KEYS.validation, null),
   setValidation: (v: ValidationResult) => write(KEYS.validation, v),
 
-  getJobs: () => read<Job[]>(KEYS.jobs, []),
+  /** Closed listings are left out here, so no page can offer one. */
+  getJobs: () => read<Job[]>(KEYS.jobs, []).filter((j) => !isExpired(j)),
   setJobs: (j: Job[]) => write(KEYS.jobs, j),
 
   /* ---------- Removed jobs ----------
@@ -701,6 +702,7 @@ export const store = {
               ...prev,
               description: job.description || prev.description,
               postedAt: job.postedAt || prev.postedAt,
+              expiresAt: job.expiresAt,
               url: job.url,
               source: job.source,
             }

@@ -34,6 +34,7 @@ export interface TrackedApplication {
 /** A readable channel from a job's source. */
 export function channelOf(source: string | undefined): string {
   if (source === "company-boards" || source === "yc-boards") return "Company board";
+  if (source === "himalayas") return "Himalayas";
   if (source === "jsearch" || source === "adzuna") return "Job portal";
   if (source === "ai-researched") return "AI lead";
   return "Other";

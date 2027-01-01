@@ -47,7 +47,8 @@ under Project → Settings → Environment Variables:
 
 - **Nothing submits an application.** The app and the local agent prepare everything and open
   each application for you to submit. A sent application cannot be recalled.
-- **Job listings** come from 120 company boards (Greenhouse, Lever, Ashby) with no key needed,
+- **Job listings** come from over 120 company boards (Greenhouse, Lever, Ashby) and
+  [Himalayas](https://himalayas.app) (remote jobs open to India) with no key needed,
   plus JSearch and Adzuna when configured. AI-researched leads appear only when you ask for them
   and cannot enter the apply pipeline.
 - **Evolve AI** rewrites the AI's operating strategy from your results and feedback, and adds it

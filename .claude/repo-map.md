@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit by hand: node scripts/repo-map.mjs -->
 
-_103 source files · 15 pages · 11 API routes · 19 AI tasks · generated 2027-01-01_
+_105 source files · 15 pages · 11 API routes · 19 AI tasks · generated 2027-01-01_
 
 **Read this before exploring.** It is regenerated from the source, so it does not drift.
 For import relationships see [docs/dep-graph.md](../docs/dep-graph.md).
@@ -33,7 +33,7 @@ cross-device sync.
 |   `-- settings.json
 |-- agent/   # local Playwright auto-apply runner (separate install)
 |   |-- README.md
-|   |-- apply.mjs  (659)
+|   |-- apply.mjs  (660)
 |   |-- fields.mjs  (269)
 |   |-- package.json
 |   `-- test-fixture.html
@@ -59,7 +59,7 @@ cross-device sync.
 |   |   |   `-- sync/
 |   |   |       `-- route.ts  (209)
 |   |   |-- jobs/
-|   |   |   `-- route.ts  (343)
+|   |   |   `-- route.ts  (372)
 |   |   |-- parse-resume/
 |   |   |   `-- route.ts  (67)
 |   |   `-- state/
@@ -75,7 +75,7 @@ cross-device sync.
 |   |-- interview/
 |   |   `-- page.tsx  (454)
 |   |-- jobs/
-|   |   `-- page.tsx  (904)
+|   |   `-- page.tsx  (917)
 |   |-- login/
 |   |   `-- page.tsx  (237)
 |   |-- outreach/
@@ -122,21 +122,22 @@ cross-device sync.
 |   |-- aiCache.ts  (61)
 |   |-- aiClient.ts  (218)
 |   |-- applyStatus.ts  (223)
-|   |-- ats.ts  (215)
+|   |-- ats.ts  (225)
 |   |-- auth.ts  (158)
 |   |-- claimCheck.ts  (120)
 |   |-- claudePrompt.ts  (110)
 |   |-- clipboard.ts  (36)
-|   |-- companyBoards.ts  (569)
+|   |-- companyBoards.ts  (587)
 |   |-- gemini.ts  (695)
+|   |-- himalayas.ts  (137)
 |   |-- inboxFilters.ts  (73)
-|   |-- jobFilters.ts  (314)
+|   |-- jobFilters.ts  (348)
 |   |-- jobScore.ts  (160)
 |   |-- kv.ts  (280)
 |   |-- mail.ts  (27)
 |   |-- openTabs.ts  (56)
 |   |-- otp.ts  (51)
-|   |-- outcomes.ts  (265)
+|   |-- outcomes.ts  (266)
 |   |-- pdfText.ts  (56)
 |   |-- pool.ts  (87)
 |   |-- prompts.ts  (821)
@@ -146,10 +147,10 @@ cross-device sync.
 |   |-- safeUrl.ts  (16)
 |   |-- session.ts  (64)
 |   |-- stableJson.ts  (22)
-|   |-- store.ts  (819)
+|   |-- store.ts  (821)
 |   |-- syncMerge.ts  (227)
 |   |-- today.ts  (177)
-|   |-- types.ts  (372)
+|   |-- types.ts  (374)
 |   |-- undo.ts  (38)
 |   `-- useCancellable.ts  (26)
 |-- scripts/   # repo tooling — run with plain node, no npm
@@ -164,7 +165,7 @@ cross-device sync.
 |   |-- doctor.mjs  (175)
 |   |-- gemini-models.mjs  (161)
 |   |-- repo-map.mjs  (231)
-|   |-- test.mjs  (103)
+|   |-- test.mjs  (105)
 |   |-- token-budget.json
 |   `-- tree.mjs  (97)
 |-- tests/
@@ -172,6 +173,7 @@ cross-device sync.
 |   |-- applyStatus.test.mjs  (113)
 |   |-- gemini.test.mjs  (174)
 |   |-- helpers.mjs  (10)
+|   |-- himalayas.test.mjs  (78)
 |   |-- jobFilters.test.mjs  (126)
 |   |-- outcomes.test.mjs  (50)
 |   |-- pdfAndTabs.test.mjs  (39)
@@ -200,7 +202,7 @@ cross-device sync.
 | `/github` | [app/github/page.tsx](../app/github/page.tsx) | 243 |
 | `/inbox` | [app/inbox/page.tsx](../app/inbox/page.tsx) | 589 |
 | `/interview` | [app/interview/page.tsx](../app/interview/page.tsx) | 454 |
-| `/jobs` | [app/jobs/page.tsx](../app/jobs/page.tsx) | 904 |
+| `/jobs` | [app/jobs/page.tsx](../app/jobs/page.tsx) | 917 |
 | `/login` | [app/login/page.tsx](../app/login/page.tsx) | 237 |
 | `/outreach` | [app/outreach/page.tsx](../app/outreach/page.tsx) | 503 |
 | `/practice` | [app/practice/page.tsx](../app/practice/page.tsx) | 299 |
@@ -285,21 +287,22 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [lib/aiCache.ts](../lib/aiCache.ts) | 61 | cacheKey, readCache, writeCache | 1 |
 | [lib/aiClient.ts](../lib/aiClient.ts) | 218 | AiMeta, IncompleteStreamError, StreamOptions, TaskOptions, jsonTask, streamTask | 13 |
 | [lib/applyStatus.ts](../lib/applyStatus.ts) | 223 | ApplyStage, ApplySummary, NextAction, StageInfo, applySummary, kitStage, nextApplyAction, queueStage, +1 | 3 |
-| [lib/ats.ts](../lib/ats.ts) | 215 | AtsInfo, AtsKind, atsBadgeTone, detectAts, isVerifiedSource | 5 |
+| [lib/ats.ts](../lib/ats.ts) | 225 | AtsInfo, AtsKind, atsBadgeTone, detectAts, isVerifiedSource | 5 |
 | [lib/auth.ts](../lib/auth.ts) | 158 | OTP_COOKIE, OTP_MAX_ATTEMPTS, SESSION_COOKIE, SESSION_MAX_AGE_MS, SessionInfo, createSessionToken, generateNonce, generateOtpCode, +6 | 7 |
 | [lib/claimCheck.ts](../lib/claimCheck.ts) | 120 | ClaimReport, confirmMarkers, describeClaims, newClaims | 4 |
 | [lib/claudePrompt.ts](../lib/claudePrompt.ts) | 110 | ClaudePromptInput, buildClaudeStrategyPrompt | 1 |
 | [lib/clipboard.ts](../lib/clipboard.ts) | 36 | copyText | 2 |
-| [lib/companyBoards.ts](../lib/companyBoards.ts) | 569 | BoardListing, COMPANY_BOARDS, CompanyBoard, htmlToText, jdExcerpt, matchesQuery, matchesRole, searchCompanyBoards | 1 |
+| [lib/companyBoards.ts](../lib/companyBoards.ts) | 587 | BoardListing, COMPANY_BOARDS, CompanyBoard, htmlToText, jdExcerpt, matchesQuery, matchesRole, searchCompanyBoards | 2 |
 | [lib/gemini.ts](../lib/gemini.ts) | 695 | Generated, STREAM_ERROR, STREAM_META, Tier, geminiJson, geminiStream, geminiText, pacificDay, +2 | 1 |
+| [lib/himalayas.ts](../lib/himalayas.ts) | 137 | HimalayasListing, coversLocation, requestCount, searchHimalayas, toListing | 1 |
 | [lib/inboxFilters.ts](../lib/inboxFilters.ts) | 73 | LOCAL_SUMMARY, isTransactional, needsSorting, trimForStorage | 1 |
-| [lib/jobFilters.ts](../lib/jobFilters.ts) | 314 | BLOCKED_JOB_HOSTS, INDIA_RE, MAX_SAVED_JOBS, countryCode, dedupeJobs, fingerprint, isBlockedListing, matchesLocation, +3 | 10 |
+| [lib/jobFilters.ts](../lib/jobFilters.ts) | 348 | BLOCKED_JOB_HOSTS, INDIA_RE, MAX_SAVED_JOBS, countryCode, dedupeJobs, fingerprint, isBlockedListing, isExpired, +5 | 11 |
 | [lib/jobScore.ts](../lib/jobScore.ts) | 160 | QuickScore, quickScore, requiredYears | 1 |
 | [lib/kv.ts](../lib/kv.ts) | 280 | casWrite, clearAll, deleteField, deleteKey, expire, getMany, getString, hgetallRaw, +10 | 7 |
 | [lib/mail.ts](../lib/mail.ts) | 27 | sendOwnerMail | 2 |
 | [lib/openTabs.ts](../lib/openTabs.ts) | 56 | OpenResult, TAB_BATCH, blockedHint, openTabs | 2 |
 | [lib/otp.ts](../lib/otp.ts) | 51 | OTP_TTL_SEC, OtpResult, issueOtp, verifyOtp | 2 |
-| [lib/outcomes.ts](../lib/outcomes.ts) | 265 | BreakdownRow, Funnel, TrackedApplication, applicationStamp, applicationsAt, appliedJobs, breakdown, channelOf, +8 | 7 |
+| [lib/outcomes.ts](../lib/outcomes.ts) | 266 | BreakdownRow, Funnel, TrackedApplication, applicationStamp, applicationsAt, appliedJobs, breakdown, channelOf, +8 | 7 |
 | [lib/pdf/resumeDoc.tsx](../lib/pdf/resumeDoc.tsx) | 281 | ResumeTemplate, buildLetterPdf, buildResumePdf, downloadBlob, parseResume | 6 |
 | [lib/pdfText.ts](../lib/pdfText.ts) | 56 | pdfSafe, stripMarkdown | 1 |
 | [lib/pool.ts](../lib/pool.ts) | 87 | AI_CONCURRENCY, PoolOutcome, mapPool | 4 |
@@ -310,10 +313,10 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [lib/safeUrl.ts](../lib/safeUrl.ts) | 16 | safeHref | 5 |
 | [lib/session.ts](../lib/session.ts) | 64 | currentEpoch, requireSession, revokeAllSessions, revokeSession | 10 |
 | [lib/stableJson.ts](../lib/stableJson.ts) | 22 | stableStringify | 4 |
-| [lib/store.ts](../lib/store.ts) | 819 | defaultProfile, defaultStats, defaultStrategy, keepVersions, store, sync | 20 |
+| [lib/store.ts](../lib/store.ts) | 821 | defaultProfile, defaultStats, defaultStrategy, keepVersions, store, sync | 20 |
 | [lib/syncMerge.ts](../lib/syncMerge.ts) | 227 | COLLECTION_ID, Envelope, IncomingEntry, ListPatch, MAX_CLOCK_SKEW_MS, Resolution, TOMBSTONE_TTL_MS, Tombstones, +7 | 2 |
 | [lib/today.ts](../lib/today.ts) | 177 | TodayInput, TodayItem, appliedKeys, buildToday | 2 |
-| [lib/types.ts](../lib/types.ts) | 372 | AutoTailorPlan, DismissedJob, ImprovementBrief, InboxCursor, InboxMessage, Job, MailCategory, OUTCOME_STAGES, +22 | 22 |
+| [lib/types.ts](../lib/types.ts) | 374 | AutoTailorPlan, DismissedJob, ImprovementBrief, InboxCursor, InboxMessage, Job, MailCategory, OUTCOME_STAGES, +22 | 22 |
 | [lib/undo.ts](../lib/undo.ts) | 38 | UndoOffer, clearUndo, offerUndo, subscribeUndo | 6 |
 | [lib/useCancellable.ts](../lib/useCancellable.ts) | 26 | useCancellable | 4 |
 | [next.config.mjs](../next.config.mjs) | 40 | — | 0 |
@@ -322,7 +325,8 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [tests/agentFields.test.mjs](../tests/agentFields.test.mjs) | 68 | — | 0 |
 | [tests/applyStatus.test.mjs](../tests/applyStatus.test.mjs) | 113 | — | 0 |
 | [tests/gemini.test.mjs](../tests/gemini.test.mjs) | 174 | — | 0 |
-| [tests/helpers.mjs](../tests/helpers.mjs) | 10 | lib | 9 |
+| [tests/helpers.mjs](../tests/helpers.mjs) | 10 | lib | 10 |
+| [tests/himalayas.test.mjs](../tests/himalayas.test.mjs) | 78 | — | 0 |
 | [tests/jobFilters.test.mjs](../tests/jobFilters.test.mjs) | 126 | — | 0 |
 | [tests/outcomes.test.mjs](../tests/outcomes.test.mjs) | 50 | — | 0 |
 | [tests/pdfAndTabs.test.mjs](../tests/pdfAndTabs.test.mjs) | 39 | — | 0 |

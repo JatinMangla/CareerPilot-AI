@@ -18,7 +18,7 @@ import { Pager, usePaged } from "@/components/Pager";
 import { quickScore } from "@/lib/jobScore";
 import type { Job, Profile } from "@/lib/types";
 
-type Focus = "boards" | "yc" | "portals" | "all";
+type Focus = "best" | "boards" | "yc" | "portals" | "all";
 
 const PAGE_SIZE = 15;
 
@@ -31,18 +31,24 @@ const PAGE_SIZE = 15;
  * the sources it produced, so switching filters switches the list immediately.
  */
 const BUCKETS: Record<Focus, (source: string) => boolean> = {
+  best: (s) => s === "company-boards" || s === "yc-boards" || s === "himalayas",
   // YC companies are company boards as well. YC is the narrower view of the same list.
   boards: (s) => s === "company-boards" || s === "yc-boards",
   yc: (s) => s === "yc-boards",
-  portals: (s) => s === "jsearch" || s === "adzuna",
+  portals: (s) => s === "himalayas" || s === "jsearch" || s === "adzuna",
   all: () => true,
 };
 
 const FILTERS: { k: Focus; label: string; hint: string }[] = [
   {
+    k: "best",
+    label: "⭐ Recommended",
+    hint: "Company career boards plus remote jobs open to India from Himalayas. Free, so search as often as you like.",
+  },
+  {
     k: "boards",
     label: "🏢 Company boards",
-    hint: "120 company career boards (Greenhouse / Lever / Ashby) — first-party, always current, and ready for Auto-Pilot.",
+    hint: "Over 120 company career boards (Greenhouse / Lever / Ashby) — first-party, always current, and ready for Auto-Pilot.",
   },
   {
     k: "yc",
@@ -52,7 +58,7 @@ const FILTERS: { k: Focus; label: string; hint: string }[] = [
   {
     k: "portals",
     label: "🌐 Job portals",
-    hint: "Google for Jobs + Adzuna (LinkedIn / Indeed / Glassdoor postings). Widest reach, but you submit these ones by hand.",
+    hint: "Himalayas + Google for Jobs + Adzuna (LinkedIn / Indeed / Glassdoor postings). Widest reach, but it uses your monthly free search credits.",
   },
   { k: "all", label: "📋 Everything", hint: "Every job found so far, from all sources." },
 ];
@@ -107,6 +113,7 @@ function toQuickJob(l: any, profile: Profile): Job {
     source: l.source,
     description: l.description || "",
     postedAt: l.postedAt,
+    expiresAt: l.expiresAt,
     matchScore: q.score,
     pros: q.pros,
     cons: q.cons,
@@ -190,7 +197,7 @@ export default function JobsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [query, setQuery] = useState("react frontend developer");
   const [location, setLocation] = useState("India");
-  const [focus, setFocus] = useState<Focus>("boards");
+  const [focus, setFocus] = useState<Focus>("best");
   const [depth, setDepth] = useState(60);
   const [busy, setBusy] = useState(false);
   const run = useCancellable();
@@ -276,7 +283,9 @@ export default function JobsPage() {
       const profile = store.getProfile();
       setStatus(
         focus === "portals"
-          ? "Searching job portals (Google for Jobs + Adzuna)…"
+          ? "Searching job portals (Himalayas, Google for Jobs, Adzuna)…"
+          : focus === "best"
+          ? "Reading company career boards and remote jobs open to India…"
           : "Reading company career boards (Greenhouse / Lever / Ashby)…"
       );
 
@@ -293,6 +302,8 @@ export default function JobsPage() {
           // Extra phrasings from the profile — feeds are literal, so
           // "React Developer" and "Frontend Engineer" find different jobs.
           queries: searchVariants(query, profile),
+          // No room wasted on jobs you have already turned down or applied to.
+          exclude: [...store.getDismissed().map((d) => fingerprint(d)), ...Array.from(appliedJobs())],
         }),
       });
       const live = await res.json().catch(() => ({}));
@@ -556,7 +567,7 @@ export default function JobsPage() {
         <p className="w-full text-[11px] text-ink-400 -mt-1">{activeFilter.hint}</p>
       </div>
 
-      {focus !== "portals" && (
+      {(focus === "boards" || focus === "yc") && (
         <div className="text-xs text-ink-300 bg-neon-500/10 border border-neon-500/25 rounded-xl px-4 py-3 leading-relaxed">
           <b className="text-neon-400">
             {focus === "yc" ? "Y Combinator companies." : "Company career boards."}
@@ -754,6 +765,7 @@ const SOURCE_LABELS: Record<string, string> = {
   "yc-boards": "YC company",
   jsearch: "Google for Jobs",
   adzuna: "Adzuna",
+  himalayas: "Himalayas",
   "ai-researched": "AI lead",
 };
 
@@ -843,7 +855,8 @@ function JobCard({
             rel="noreferrer"
             className="text-xs text-ink-400 hover:text-ink-200"
           >
-            Open listing ↗
+            {/* Its API terms ask for a visible link naming Himalayas as the source. */}
+            {job.source === "himalayas" ? "View on Himalayas ↗" : "Open listing ↗"}
           </a>
         )}
         {/* Removing here is permanent: the job is remembered by company + title,

@@ -47,6 +47,7 @@ const BLOCKED_HOSTS = [
   "instahyre.",
   "cutshort.",
   "hirist.",
+  "himalayas.",
   "wellfound.",
   "timesjobs.",
   "angel.co",

@@ -250,8 +250,42 @@ function normalizeCompany(company: string | undefined): string {
  */
 export function sourceRank(source: string | undefined): number {
   if (source === "company-boards" || source === "yc-boards") return 3;
-  if (source === "jsearch" || source === "adzuna") return 2;
+  if (source === "jsearch" || source === "adzuna" || source === "himalayas") return 2;
   return 1;
+}
+
+/** Past the closing date its source gave. Most sources give none. */
+export function isExpired(job: { expiresAt?: string }, now = Date.now()): boolean {
+  return !!job.expiresAt && +new Date(job.expiresAt) <= now;
+}
+
+/**
+ * Fills one result list from several sources, one from each in turn.
+ *
+ * Each list comes in best first, and the lists themselves in order of origin: a
+ * job found in two keeps the copy from the earlier one. Cutting the joined list at
+ * the limit instead gave every place to whichever source came first; a fixed share
+ * left places empty when a source had little to offer.
+ */
+export function shareOut<T extends { title?: string; company?: string }>(
+  lists: T[][],
+  limit: number,
+  exclude: Set<string> = new Set()
+): T[] {
+  const seen = new Set(exclude);
+  const queues = lists.map((list) =>
+    list.filter((job) => {
+      const fp = fingerprint(job);
+      if (seen.has(fp)) return false;
+      seen.add(fp);
+      return true;
+    })
+  );
+  const out: T[] = [];
+  for (let i = 0; out.length < limit && queues.some((q) => i < q.length); i++) {
+    for (const q of queues) if (i < q.length && out.length < limit) out.push(q[i]);
+  }
+  return out;
 }
 
 /** Saved matches kept on a device. At about 2.5KB each, roughly 1.5MB of 5MB. */
@@ -270,13 +304,13 @@ const STALE_JOB_MS = 45 * 24 * 60 * 60 * 1000;
  * dismissal.
  */
 export function pruneJobs<
-  T extends { id: string; aiScored?: boolean; matchScore: number; foundAt?: number }
+  T extends { id: string; aiScored?: boolean; matchScore: number; foundAt?: number; expiresAt?: string }
 >(jobs: T[], inUse: Set<string>, now: number, cap = MAX_SAVED_JOBS): T[] {
   const fresh = jobs.filter(
     (j) =>
       inUse.has(j.id) ||
-      j.aiScored !== false ||
-      now - (j.foundAt ?? now) < STALE_JOB_MS
+      (!isExpired(j, now) &&
+        (j.aiScored !== false || now - (j.foundAt ?? now) < STALE_JOB_MS))
   );
   if (fresh.length <= cap) return fresh;
 

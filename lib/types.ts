@@ -102,6 +102,8 @@ export interface Job {
   via?: string;
   /** When the employer posted it, where the source says. */
   postedAt?: string;
+  /** When it closes, where the source says. Hidden and then dropped after that. */
+  expiresAt?: string;
   /**
    * false = only the quick, no-AI score so far (lib/jobScore.ts); matchScore
    * and pros/cons then come from that. Absent on jobs saved before quick
