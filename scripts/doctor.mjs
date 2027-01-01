@@ -52,6 +52,12 @@ const FEATURES = [
     breaks: "passwordless login unavailable; password login still works",
   },
   {
+    name: "Daily job alerts",
+    required: ["CRON_SECRET", "RESEND_API_KEY"],
+    optional: true,
+    breaks: "the morning email never runs (it needs Redis too); set CRON_SECRET in Vercel, not here",
+  },
+  {
     name: "Wider job aggregators",
     any: [["ADZUNA_APP_ID", "ADZUNA_APP_KEY"], ["OPENWEBNINJA_API_KEY"]],
     optional: true,

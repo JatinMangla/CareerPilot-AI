@@ -38,6 +38,7 @@ const MODULES = [
   "lib/outcomes.ts",
   "lib/himalayas.ts",
   "lib/ats.ts",
+  "lib/digest.ts",
 ];
 
 export function runTests() {
