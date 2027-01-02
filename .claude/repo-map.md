@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit by hand: node scripts/repo-map.mjs -->
 
-_112 source files · 15 pages · 13 API routes · 19 AI tasks · generated 2027-01-01_
+_115 source files · 15 pages · 13 API routes · 19 AI tasks · generated 2027-01-02_
 
 **Read this before exploring.** It is regenerated from the source, so it does not drift.
 For import relationships see [docs/dep-graph.md](../docs/dep-graph.md).
@@ -80,7 +80,7 @@ cross-device sync.
 |   |-- interview/
 |   |   `-- page.tsx  (454)
 |   |-- jobs/
-|   |   `-- page.tsx  (919)
+|   |   `-- page.tsx  (932)
 |   |-- login/
 |   |   `-- page.tsx  (237)
 |   |-- outreach/
@@ -90,7 +90,7 @@ cross-device sync.
 |   |-- profile/
 |   |   `-- page.tsx  (201)
 |   |-- referrals/
-|   |   `-- page.tsx  (347)
+|   |   `-- page.tsx  (375)
 |   |-- resume/
 |   |   `-- page.tsx  (568)
 |   |-- tailor/
@@ -114,6 +114,7 @@ cross-device sync.
 |   |-- Icon.tsx  (41)
 |   |-- JobAlerts.tsx  (76)
 |   |-- Pager.tsx  (123)
+|   |-- PeopleYouKnow.tsx  (162)
 |   |-- RunProgress.tsx  (27)
 |   |-- Shell.tsx  (257)
 |   |-- SyncProvider.tsx  (165)
@@ -134,6 +135,7 @@ cross-device sync.
 |   |-- claudePrompt.ts  (110)
 |   |-- clipboard.ts  (36)
 |   |-- companyBoards.ts  (587)
+|   |-- connections.ts  (148)
 |   |-- digest.ts  (96)
 |   |-- gemini.ts  (695)
 |   |-- himalayas.ts  (137)
@@ -156,10 +158,10 @@ cross-device sync.
 |   |-- safeUrl.ts  (16)
 |   |-- session.ts  (64)
 |   |-- stableJson.ts  (22)
-|   |-- store.ts  (821)
+|   |-- store.ts  (827)
 |   |-- syncMerge.ts  (227)
 |   |-- today.ts  (177)
-|   |-- types.ts  (376)
+|   |-- types.ts  (384)
 |   |-- undo.ts  (38)
 |   `-- useCancellable.ts  (26)
 |-- scripts/   # repo tooling — run with plain node, no npm
@@ -174,12 +176,13 @@ cross-device sync.
 |   |-- doctor.mjs  (181)
 |   |-- gemini-models.mjs  (161)
 |   |-- repo-map.mjs  (231)
-|   |-- test.mjs  (106)
+|   |-- test.mjs  (107)
 |   |-- token-budget.json
 |   `-- tree.mjs  (97)
 |-- tests/
 |   |-- agentFields.test.mjs  (68)
 |   |-- applyStatus.test.mjs  (113)
+|   |-- connections.test.mjs  (52)
 |   |-- digest.test.mjs  (48)
 |   |-- gemini.test.mjs  (174)
 |   |-- helpers.mjs  (10)
@@ -213,12 +216,12 @@ cross-device sync.
 | `/github` | [app/github/page.tsx](../app/github/page.tsx) | 243 |
 | `/inbox` | [app/inbox/page.tsx](../app/inbox/page.tsx) | 589 |
 | `/interview` | [app/interview/page.tsx](../app/interview/page.tsx) | 454 |
-| `/jobs` | [app/jobs/page.tsx](../app/jobs/page.tsx) | 919 |
+| `/jobs` | [app/jobs/page.tsx](../app/jobs/page.tsx) | 932 |
 | `/login` | [app/login/page.tsx](../app/login/page.tsx) | 237 |
 | `/outreach` | [app/outreach/page.tsx](../app/outreach/page.tsx) | 503 |
 | `/practice` | [app/practice/page.tsx](../app/practice/page.tsx) | 299 |
 | `/profile` | [app/profile/page.tsx](../app/profile/page.tsx) | 201 |
-| `/referrals` | [app/referrals/page.tsx](../app/referrals/page.tsx) | 347 |
+| `/referrals` | [app/referrals/page.tsx](../app/referrals/page.tsx) | 375 |
 | `/resume` | [app/resume/page.tsx](../app/resume/page.tsx) | 568 |
 | `/tailor` | [app/tailor/page.tsx](../app/tailor/page.tsx) | 411 |
 | `/validate` | [app/validate/page.tsx](../app/validate/page.tsx) | 316 |
@@ -288,7 +291,8 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [components/CopyButton.tsx](../components/CopyButton.tsx) | 42 | CopyButton | 6 |
 | [components/Icon.tsx](../components/Icon.tsx) | 41 | Icon, IconName | 1 |
 | [components/JobAlerts.tsx](../components/JobAlerts.tsx) | 76 | JobAlerts | 1 |
-| [components/Pager.tsx](../components/Pager.tsx) | 123 | Pager, usePaged | 6 |
+| [components/Pager.tsx](../components/Pager.tsx) | 123 | Pager, usePaged | 7 |
+| [components/PeopleYouKnow.tsx](../components/PeopleYouKnow.tsx) | 162 | PeopleYouKnow | 1 |
 | [components/RunProgress.tsx](../components/RunProgress.tsx) | 27 | RunProgress | 4 |
 | [components/Shell.tsx](../components/Shell.tsx) | 257 | Shell | 1 |
 | [components/SyncProvider.tsx](../components/SyncProvider.tsx) | 165 | SyncBadge, SyncProvider | 1 |
@@ -307,11 +311,12 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [lib/claudePrompt.ts](../lib/claudePrompt.ts) | 110 | ClaudePromptInput, buildClaudeStrategyPrompt | 1 |
 | [lib/clipboard.ts](../lib/clipboard.ts) | 36 | copyText | 2 |
 | [lib/companyBoards.ts](../lib/companyBoards.ts) | 587 | BoardListing, COMPANY_BOARDS, CompanyBoard, htmlToText, jdExcerpt, matchesQuery, matchesRole, searchCompanyBoards | 4 |
+| [lib/connections.ts](../lib/connections.ts) | 148 | ContactIndex, askPlan, contactsAt, indexContacts, parseConnections | 3 |
 | [lib/digest.ts](../lib/digest.ts) | 96 | DigestItem, MAX_ITEMS, buildDigest, pickNew | 1 |
 | [lib/gemini.ts](../lib/gemini.ts) | 695 | Generated, STREAM_ERROR, STREAM_META, Tier, geminiJson, geminiStream, geminiText, pacificDay, +2 | 1 |
 | [lib/himalayas.ts](../lib/himalayas.ts) | 137 | HimalayasListing, coversLocation, requestCount, searchHimalayas, toListing | 1 |
 | [lib/inboxFilters.ts](../lib/inboxFilters.ts) | 73 | LOCAL_SUMMARY, isTransactional, needsSorting, trimForStorage | 1 |
-| [lib/jobFilters.ts](../lib/jobFilters.ts) | 372 | BLOCKED_JOB_HOSTS, INDIA_RE, MAX_SAVED_JOBS, PER_COMPANY, countryCode, dedupeJobs, fingerprint, isBlockedListing, +7 | 14 |
+| [lib/jobFilters.ts](../lib/jobFilters.ts) | 372 | BLOCKED_JOB_HOSTS, INDIA_RE, MAX_SAVED_JOBS, PER_COMPANY, countryCode, dedupeJobs, fingerprint, isBlockedListing, +8 | 15 |
 | [lib/jobScore.ts](../lib/jobScore.ts) | 160 | QuickScore, quickScore, requiredYears | 2 |
 | [lib/jobSearch.ts](../lib/jobSearch.ts) | 127 | BOARD_DEADLINE_MS, Listing, clean, failureLog, fromBoard, fromHimalayas | 3 |
 | [lib/kv.ts](../lib/kv.ts) | 280 | casWrite, clearAll, deleteField, deleteKey, expire, getMany, getString, hgetallRaw, +10 | 8 |
@@ -327,23 +332,24 @@ the `jsonTask`/`streamTask` call in the page. Run `node scripts/ai-cost.mjs` aft
 | [lib/rateLimit.ts](../lib/rateLimit.ts) | 79 | RateLimitResult, clientIp, rateLimit, rateLimitPair | 3 |
 | [lib/roleSuggestions.ts](../lib/roleSuggestions.ts) | 88 | roleSuggestions, searchVariants | 2 |
 | [lib/runDigest.ts](../lib/runDigest.ts) | 126 | DigestResult, appUrlFor, runDigest | 2 |
-| [lib/safeUrl.ts](../lib/safeUrl.ts) | 16 | safeHref | 6 |
+| [lib/safeUrl.ts](../lib/safeUrl.ts) | 16 | safeHref | 7 |
 | [lib/session.ts](../lib/session.ts) | 64 | currentEpoch, requireSession, revokeAllSessions, revokeSession | 11 |
 | [lib/stableJson.ts](../lib/stableJson.ts) | 22 | stableStringify | 4 |
-| [lib/store.ts](../lib/store.ts) | 821 | defaultProfile, defaultStats, defaultStrategy, keepVersions, store, sync | 21 |
+| [lib/store.ts](../lib/store.ts) | 827 | defaultProfile, defaultStats, defaultStrategy, keepVersions, store, sync | 22 |
 | [lib/syncMerge.ts](../lib/syncMerge.ts) | 227 | COLLECTION_ID, Envelope, IncomingEntry, ListPatch, MAX_CLOCK_SKEW_MS, Resolution, TOMBSTONE_TTL_MS, Tombstones, +7 | 2 |
 | [lib/today.ts](../lib/today.ts) | 177 | TodayInput, TodayItem, appliedKeys, buildToday | 3 |
-| [lib/types.ts](../lib/types.ts) | 376 | AutoTailorPlan, DismissedJob, ImprovementBrief, InboxCursor, InboxMessage, Job, MailCategory, OUTCOME_STAGES, +22 | 24 |
-| [lib/undo.ts](../lib/undo.ts) | 38 | UndoOffer, clearUndo, offerUndo, subscribeUndo | 6 |
+| [lib/types.ts](../lib/types.ts) | 384 | AutoTailorPlan, Contact, DismissedJob, ImprovementBrief, InboxCursor, InboxMessage, Job, MailCategory, +23 | 26 |
+| [lib/undo.ts](../lib/undo.ts) | 38 | UndoOffer, clearUndo, offerUndo, subscribeUndo | 7 |
 | [lib/useCancellable.ts](../lib/useCancellable.ts) | 26 | useCancellable | 4 |
 | [next.config.mjs](../next.config.mjs) | 40 | — | 0 |
 | [postcss.config.mjs](../postcss.config.mjs) | 9 | — | 0 |
 | [proxy.ts](../proxy.ts) | 99 | config, proxy | 0 |
 | [tests/agentFields.test.mjs](../tests/agentFields.test.mjs) | 68 | — | 0 |
 | [tests/applyStatus.test.mjs](../tests/applyStatus.test.mjs) | 113 | — | 0 |
+| [tests/connections.test.mjs](../tests/connections.test.mjs) | 52 | — | 0 |
 | [tests/digest.test.mjs](../tests/digest.test.mjs) | 48 | — | 0 |
 | [tests/gemini.test.mjs](../tests/gemini.test.mjs) | 174 | — | 0 |
-| [tests/helpers.mjs](../tests/helpers.mjs) | 10 | lib | 11 |
+| [tests/helpers.mjs](../tests/helpers.mjs) | 10 | lib | 12 |
 | [tests/himalayas.test.mjs](../tests/himalayas.test.mjs) | 90 | — | 0 |
 | [tests/jobFilters.test.mjs](../tests/jobFilters.test.mjs) | 126 | — | 0 |
 | [tests/outcomes.test.mjs](../tests/outcomes.test.mjs) | 50 | — | 0 |
