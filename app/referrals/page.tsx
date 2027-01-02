@@ -9,7 +9,9 @@ import { jsonTask } from "@/lib/aiClient";
 import { isVerifiedSource } from "@/lib/ats";
 import { isBlockedListing } from "@/lib/jobFilters";
 import { Pager, usePaged } from "@/components/Pager";
-import type { Job, ReferralPlan, ReferralRecord, ReferralStage } from "@/lib/types";
+import PeopleYouKnow from "@/components/PeopleYouKnow";
+import { askPlan } from "@/lib/connections";
+import type { Contact, Job, ReferralPlan, ReferralRecord, ReferralStage } from "@/lib/types";
 import CopyButton from "@/components/CopyButton";
 
 const STAGES: { key: ReferralStage; label: string; tone: string }[] = [
@@ -26,6 +28,7 @@ export default function ReferralsPage() {
   const router = useRouter();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [records, setRecords] = useState<ReferralRecord[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
   const [busyJob, setBusyJob] = useState("");
   const [error, setError] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -37,7 +40,32 @@ export default function ReferralsPage() {
   useEffect(() => {
     setJobs(store.getJobs());
     setRecords(store.getReferrals());
+    setContacts(store.getContacts());
   }, []);
+
+  function addPlan(job: Job, plan: ReferralPlan, contact?: string) {
+    const rec: ReferralRecord = {
+      id: `${Date.now()}`,
+      jobId: job.id,
+      jobTitle: job.title,
+      company: job.company,
+      contact,
+      stage: "planned",
+      plan,
+      at: Date.now(),
+      updatedAt: Date.now(),
+    };
+    save([...store.getReferrals(), rec]);
+    setOpenId(rec.id);
+    return rec.id;
+  }
+
+  /** Someone you know: written here from your profile, with no AI call. */
+  function askContact(job: Job, contact: Contact) {
+    const id = addPlan(job, askPlan(contact, job, store.getProfile()), contact.name);
+    recordsPage.setPage(1); // newest first
+    setTimeout(() => document.getElementById(`plan-${id}`)?.scrollIntoView({ behavior: "smooth" }), 50);
+  }
 
   function save(next: ReferralRecord[]) {
     store.setReferrals(next);
@@ -55,19 +83,7 @@ export default function ReferralsPage() {
         resume: resume.text,
         profile: store.getProfile(),
       });
-      const rec: ReferralRecord = {
-        id: `${Date.now()}`,
-        jobId: job.id,
-        jobTitle: job.title,
-        company: job.company,
-        stage: "planned",
-        plan,
-        at: Date.now(),
-        updatedAt: Date.now(),
-      };
-      const next = [...store.getReferrals(), rec];
-      save(next);
-      setOpenId(rec.id);
+      addPlan(job, plan);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -125,18 +141,18 @@ export default function ReferralsPage() {
       <div>
         <h1 className="h1">Referrals</h1>
         <p className="muted mt-1">
-          The channel that actually works. Referred candidates reach interview at roughly{" "}
-          <b className="text-neon-400">30%</b> versus{" "}
-          <b className="text-coral-400">1–2%</b> for a cold application — and referrals are
-          about 7% of applicants but 30–50% of hires.
+          In the hiring software company Ashby&apos;s own data, about{" "}
+          <b className="text-neon-400">40%</b> of referred applicants reached an interview, against{" "}
+          <b className="text-coral-400">3%</b> of those who applied directly. Part of that is that
+          stronger candidates get referred.
         </p>
       </div>
 
       <div className="alert-info">
         <b className="text-sky2-400">What this does and doesn&apos;t do.</b> It writes the ask
-        and tells you exactly who to look for — it can&apos;t find people for you, because
-        scraping LinkedIn violates their terms and risks your account. You do the searching
-        (30 seconds with the queries below); the AI does the writing.
+        and shows who you already know, from the file LinkedIn gives you. It never opens LinkedIn
+        itself, because that breaks their terms and risks your account. Where you know nobody, it
+        says who to look for and you do the searching.
       </div>
 
       {error && (
@@ -152,6 +168,8 @@ export default function ReferralsPage() {
           <Stat label="Referred" value={String(referred)} tone="text-neon-400" />
         </div>
       )}
+
+      <PeopleYouKnow jobs={withoutPlan} contacts={contacts} onContacts={setContacts} onAsk={askContact} />
 
       {/* Pick a job */}
       <div className="card-pad space-y-3">
@@ -206,11 +224,14 @@ export default function ReferralsPage() {
         const open = openId === rec.id;
         const stage = STAGES.find((s) => s.key === rec.stage)!;
         return (
-            <div key={rec.id} className="card p-5">
+            <div key={rec.id} id={`plan-${rec.id}`} className="card p-5 scroll-mt-20">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
                   <h3 className="font-display font-bold text-ink-100">{rec.jobTitle}</h3>
-                  <p className="text-sm text-ink-300">{rec.company}</p>
+                  <p className="text-sm text-ink-300">
+                    {rec.company}
+                    {rec.contact && <span className="text-ink-400"> · ask {rec.contact}</span>}
+                  </p>
                 </div>
                 <span className={stage.tone}>{stage.label}</span>
               </div>
@@ -241,9 +262,12 @@ export default function ReferralsPage() {
                 >
                   {open ? "Hide messages ▲" : "Show messages ▼"}
                 </button>
-                <button className="text-neon-400 hover:underline" onClick={() => emailIt(rec)}>
-                  ✉ Send as email
-                </button>
+                {/* Outreach rewrites it with the AI, and a contact's name must not go there. */}
+                {!rec.contact && (
+                  <button className="text-neon-400 hover:underline" onClick={() => emailIt(rec)}>
+                    ✉ Send as email
+                  </button>
+                )}
                 <button className="text-coral-400 hover:underline" onClick={() => remove(rec.id)}>
                   Remove
                 </button>
@@ -261,7 +285,7 @@ export default function ReferralsPage() {
                     </ul>
                   </Block>
 
-                  <Block title="Search for them">
+                  {rec.plan.searchQueries.length > 0 && <Block title="Search for them">
                     <div className="space-y-1.5">
                       {rec.plan.searchQueries.map((q, i) => (
                         <div key={i} className="flex items-center gap-2">
@@ -279,23 +303,27 @@ export default function ReferralsPage() {
                         </div>
                       ))}
                     </div>
-                  </Block>
+                  </Block>}
 
-                  <Copyable
+                  {/* Empty for someone you are already connected to. */}
+                  {rec.plan.connectionNote && <Copyable
                     title={`LinkedIn connection note (${rec.plan.connectionNote.length}/300${
                       rec.plan.connectionNote.length > 300 ? " — too long, LinkedIn will refuse it" : ""
                     })`}
                     text={rec.plan.connectionNote}
-                  />
-                  <Copyable title="Referral message (after they accept)" text={rec.plan.referralMessage} />
+                  />}
                   <Copyable
+                    title={rec.contact ? `Message to ${rec.contact}` : "Referral message (after they accept)"}
+                    text={rec.plan.referralMessage}
+                  />
+                  {!rec.contact && <Copyable
                     title={`Cold email — ${rec.plan.coldEmail.subject}`}
                     text={rec.plan.coldEmail.body}
-                  />
-                  <Copyable
+                  />}
+                  {rec.plan.whyMeBullets.length > 0 && <Copyable
                     title="Bullets for their internal referral form"
                     text={rec.plan.whyMeBullets.map((b) => `• ${b}`).join("\n")}
-                  />
+                  />}
                 </div>
               )}
           </div>

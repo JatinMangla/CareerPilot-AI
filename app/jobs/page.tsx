@@ -15,6 +15,7 @@ import { useCancellable } from "@/lib/useCancellable";
 import RunProgress from "@/components/RunProgress";
 import { roleSuggestions, searchVariants } from "@/lib/roleSuggestions";
 import { Pager, usePaged } from "@/components/Pager";
+import { contactsAt, indexContacts, type ContactIndex } from "@/lib/connections";
 import { quickScore } from "@/lib/jobScore";
 import type { Job, Profile } from "@/lib/types";
 
@@ -215,7 +216,10 @@ export default function JobsPage() {
   /** Jobs already prepared, and which Apply tab holds them. */
   const [prepared, setPrepared] = useState<Map<string, "pilot" | "kits">>(new Map());
 
+  const [contacts, setContacts] = useState<ContactIndex>(new Map());
+
   useEffect(() => {
+    setContacts(indexContacts(store.getContacts()));
     setApplied(appliedJobs());
     setPrepared(
       new Map([
@@ -727,6 +731,7 @@ export default function JobsPage() {
                 job={job}
                 applied={applied.has(fingerprint(job))}
                 preparedIn={prepared.get(job.id)}
+                known={contactsAt(job.company, contacts).length}
                 onDismiss={() => dismiss(job)}
               />
             ))}
@@ -775,11 +780,14 @@ function JobCard({
   job,
   applied,
   preparedIn,
+  known,
   onDismiss,
 }: {
   job: Job;
   applied: boolean;
   preparedIn?: "pilot" | "kits";
+  /** How many of your LinkedIn connections work there. */
+  known: number;
   onDismiss: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -805,6 +813,11 @@ function JobCard({
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {applied && <span className="badge-green">✓ Applied</span>}
+          {known > 0 && (
+            <Link href="/referrals#known" className="badge-green hover:underline">
+              You know {known} {known === 1 ? "person" : "people"} here
+            </Link>
+          )}
           <span className="badge-blue text-[10px]">
             {SOURCE_LABELS[job.source] || job.source}
           </span>

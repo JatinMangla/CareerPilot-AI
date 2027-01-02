@@ -603,7 +603,7 @@ Return:
     build: ({ job, resume, profile }) => ({
       system: `${systemBase(profile)}
 
-You are helping with a referral request, which converts roughly 15× better than a cold application — referred candidates are ~30% likely to reach interview versus 1-2% for applying through a portal.
+You are helping with a referral request, which reaches an interview far more often than a cold application.
 
 Rules that make a referral ask actually work:
 - The person being asked is spending their own credibility. Make it easy and low-risk for them: short, specific, and obviously declinable.

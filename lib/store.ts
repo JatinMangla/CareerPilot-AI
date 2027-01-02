@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  Contact,
   ResumeData,
   Profile,
   ValidationResult,
@@ -31,6 +32,7 @@ const KEYS = {
   queue: "cp_queue",
   emails: "cp_emails",
   referrals: "cp_referrals",
+  contacts: "cp_contacts",
   inbox: "cp_inbox",
   lastSync: "cp_last_sync",
   inboxCursor: "cp_inbox_cursor",
@@ -744,6 +746,10 @@ export const store = {
 
   getReferrals: () => read<ReferralRecord[]>(KEYS.referrals, []),
   setReferrals: (r: ReferralRecord[]) => write(KEYS.referrals, r),
+
+  /** Your LinkedIn connections. Replaced whole by each import, so not a merged list. */
+  getContacts: () => read<Contact[]>(KEYS.contacts, []),
+  setContacts: (c: Contact[]): boolean => write(KEYS.contacts, c),
 
   getInbox: () => read<InboxMessage[]>(KEYS.inbox, []),
   setInbox: (m: InboxMessage[]) => write(KEYS.inbox, m),

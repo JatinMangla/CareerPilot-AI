@@ -140,6 +140,14 @@ export interface ReferralPlan {
   risk: string;
 }
 
+/** One of your LinkedIn connections, from the file LinkedIn gives you. */
+export interface Contact {
+  name: string;
+  company: string;
+  position: string;
+  url: string;
+}
+
 export type ReferralStage = "planned" | "asked" | "accepted" | "referred" | "declined";
 
 export interface ReferralRecord {

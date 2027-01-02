@@ -178,6 +178,14 @@ is deployed (commit 96f4404); what it could not test locally is under Open items
 - `cp:digest:run:<day>` keeps it to one mail a day, and is cleared when a run fails.
 - It always searches India, and takes the role from the profile's desired roles.
 
+### People you know: `lib/connections.ts`, `components/PeopleYouKnow.tsx`
+
+- The user uploads LinkedIn's `Connections.csv`. It is parsed in the browser and matched to saved jobs
+  by employer name. It never opens LinkedIn.
+- **Contacts never go to the AI**, and email addresses in the file are not kept: these are other
+  people's details and the free Gemini tier may learn from its input. The ask is a template.
+- `cp_contacts` syncs as one value, replaced by each import, capped at 5,000 people.
+
 ### Outcomes loop: `lib/outcomes.ts`
 
 - **What is recorded:** Apply Kits (`cp_apps`) and Auto-Pilot (`cp_queue`) applications are
@@ -299,8 +307,7 @@ From the 2027-01-01 review, not done yet, most useful first:
 
 - **Rescan the inbox once** (deployed 2027-01-01), to recover recruiter mail hidden as bank mail.
 
-- **Features with the best case:** referral finder from the user's LinkedIn connections export,
-  adding a job by link or pasted text.
+- **Feature with the best case:** adding a job by link or pasted text.
 - **Daily alerts need `CRON_SECRET` in Vercel** and a deploy after it is set. Until then only "Send it
   now" on the Profile page works. Not yet seen running in production.
 - **Saving a tailored resume still replaces the master.** The original is now kept in the history,
@@ -354,6 +361,11 @@ Standing notes for future work, not defects:
 ---
 
 ## Change log
+
+### 2027-01-02 (later): referral finder
+
+- Referrals shows saved jobs at companies where a LinkedIn connection works, with a ready message, and
+  job cards say "You know 2 people here". See "People you know" above.
 
 ### 2027-01-02: daily job alerts
 

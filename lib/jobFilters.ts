@@ -235,7 +235,7 @@ const LEVEL_SYNONYMS: Record<string, string> = {
 const COMPANY_SUFFIX_RE =
   /\b(private|pvt|limited|ltd|llp|llc|inc|incorporated|corp|corporation|co|company|gmbh|plc|technologies|technology|software|solutions|services|india)\b/g;
 
-function normalizeCompany(company: string | undefined): string {
+export function normalizeCompany(company: string | undefined): string {
   const base = normalize(company);
   const stripped = base.replace(COMPANY_SUFFIX_RE, "").replace(/\s+/g, " ").trim();
   return stripped || base; // never reduce a name to nothing
